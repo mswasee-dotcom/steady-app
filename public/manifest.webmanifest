@@ -1,7 +1,7 @@
 {
   "name": "Steady",
   "short_name": "Steady",
-  "description": "Your GLP-1 companion: meals, water, doses, side effects and your weight journey.",
+  "description": "Your private health tracker: food, weight, workouts, medicines and how you feel.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

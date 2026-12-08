@@ -53,7 +53,8 @@ async function api(req, env, url) {
   if (p === '/api/done') { // dose marked taken -> skip the missed-dose follow-up
     const devs = await devices(env), d = devs[body.id];
     if (!d) return json({ ok: true });
-    d.done = { [body.date]: !!body.taken };
+    const prev = d.done && typeof d.done[body.date] === 'object' ? d.done[body.date] : {};
+    d.done = { [body.date]: { ...prev, [String(body.key || 'any').slice(0, 60)]: !!body.taken } };
     await saveDevices(env, devs);
     return json({ ok: true });
   }
@@ -76,7 +77,11 @@ function clean(s = {}) {
   const t = v => (/^\d\d:\d\d$/.test(v || '') ? v : null);
   return {
     tz: String(s.tz || 'UTC').slice(0, 64),
-    dose: { on: !!(s.dose && s.dose.on), label: String((s.dose && s.dose.label) || 'your dose').slice(0, 60), freq: s.dose && s.dose.freq === 'daily' ? 'daily' : 'weekly', day: +((s.dose && s.dose.day) || 0) % 7, time: t(s.dose && s.dose.time) || '09:00', follow: !!(s.dose && s.dose.follow) },
+    medOn: s.medOn != null ? !!s.medOn : !!(s.dose && s.dose.on),
+    follow: s.follow != null ? !!s.follow : !!(s.dose && s.dose.follow),
+    meds: (Array.isArray(s.meds) ? s.meds : s.dose ? [{ id: 'm1', label: s.dose.label, freq: s.dose.freq, day: s.dose.day, times: [s.dose.time] }] : []).slice(0, 20).map(m => ({
+      id: String(m.id || 'm').slice(0, 40), label: String(m.label || 'your medicine').slice(0, 60), icon: String(m.icon || '💊').slice(0, 4),
+      freq: m.freq === 'weekly' ? 'weekly' : 'daily', day: (+m.day || 0) % 7, times: (Array.isArray(m.times) ? m.times : []).map(t).filter(Boolean).slice(0, 8) })),
     water: (Array.isArray(s.water) ? s.water : []).map(t).filter(Boolean).slice(0, 12),
     waterGoal: +s.waterGoal || 64,
     weigh: { on: !!(s.weigh && s.weigh.on), time: t(s.weigh && s.weigh.time) || '07:30' },
@@ -93,9 +98,14 @@ function localParts(date, tz) {
 const addMin = (hm, m) => { const [h, mm] = hm.split(':').map(Number); const t = (h * 60 + mm + m + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
 
 export function dueMessages(s, d, done) {
-  const out = [], doseDay = s.dose.freq === 'daily' || d.wd === s.dose.day;
-  if (s.dose.on && doseDay && d.hm === s.dose.time) out.push({ title: `💉 Time for ${s.dose.label}`, body: 'Take your dose, then tap to log it in Steady.', url: '/?open=dose', tag: 'dose' });
-  if (s.dose.on && s.dose.follow && doseDay && d.hm === addMin(s.dose.time, 180) && !(done && done[d.date])) out.push({ title: `Did you take ${s.dose.label}?`, body: 'Tap to log it so your journey stays on track.', url: '/?open=dose', tag: 'dose' });
+  const out = [], today = done && done[d.date], took = key => today === true || (today && typeof today === 'object' && today[key]);
+  for (const m of (s.medOn ? s.meds : [])) {
+    if (m.freq === 'weekly' && d.wd !== m.day) continue;
+    for (const t of m.times) {
+      if (d.hm === t) out.push({ title: `${m.icon} Time for ${m.label}`, body: 'Tap to mark it taken in Steady.', url: '/?open=dose', tag: 'med-' + m.id });
+      if (s.follow && d.hm === addMin(t, 180) && !took(m.id + '@' + t)) out.push({ title: `Did you take ${m.label}?`, body: 'Tap to log it so your record stays accurate.', url: '/?open=dose', tag: 'med-' + m.id });
+    }
+  }
   if (s.water.includes(d.hm)) out.push({ title: '💧 Water break', body: `Drink a glass now. Your goal is ${s.waterGoal} oz today.`, url: '/?open=water', tag: 'water' });
   if (s.weigh.on && d.hm === s.weigh.time) out.push({ title: '⚖️ Morning weigh-in', body: 'Step on the scale and log it in Steady.', url: '/?open=weight', tag: 'weight' });
   if (s.log.on && d.hm === s.log.time) out.push({ title: '🍽️ Log today’s meals', body: 'A quick log keeps your protein and fiber on track.', url: '/?open=meal', tag: 'meal' });
@@ -109,7 +119,7 @@ async function tick(env, now) {
   let changed = false;
   await Promise.all(ids.map(async id => {
     const d = devs[id];
-    const msgs = dueMessages(d.sched, localParts(now, d.sched.tz), d.done);
+    const sc = clean(d.sched), msgs = dueMessages(sc, localParts(now, sc.tz), d.done);
     for (const m of msgs) {
       const r = await sendPush(env, d, m).catch(() => null);
       if (r && (r.status === 404 || r.status === 410)) { delete devs[id]; changed = true; break; }
@@ -207,7 +217,7 @@ function parseJSON(v) {
 }
 
 // ---------- food database: USDA FoodData Central (US store brands + generic foods) + Open Food Facts (worldwide barcodes) ----------
-const UA = 'Steady/1.0 (personal GLP-1 tracker; https://github.com/mswasee-dotcom/steady)';
+const UA = 'Steady/1.0 (personal health tracker; https://github.com/mswasee-dotcom/steady)';
 const num = v => { const n = +v; return isFinite(n) ? Math.round(n * 10) / 10 : 0; };
 function fromUSDA(f) {
   const g = id => { const x = (f.foodNutrients || []).find(n => n.nutrientId === id || n.nutrientNumber === String(id)); return x ? x.value : null; };
@@ -292,7 +302,7 @@ async function foodBarcode(env, code) {
 // ---------- AI meal estimate: break a description or photo into items ----------
 const EST_SCHEMA = { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, portion: { type: 'string' }, grams: { type: 'number' }, kcal: { type: 'number' }, protein_g: { type: 'number' }, fiber_g: { type: 'number' }, carbs_g: { type: 'number' }, fat_g: { type: 'number' } }, required: ['name', 'portion', 'kcal', 'protein_g'] } }, tip: { type: 'string' } }, required: ['items'] };
 async function estimate(env, { text, image }) {
-  const prompt = `You are a nutrition estimator for a food journal used by someone on a GLP-1 medication (aiming for high protein and fiber). You know US grocery and restaurant foods and also Bangladeshi, Bengali and wider South Asian home cooking (bhaat, dal, bhorta, shak, ilish, rui, shutki, kacchi, tehari, khichuri, haleem, pitha, mishti) including the oil and ghee typically used.
+  const prompt = `You are a nutrition estimator for a personal food journal (the person tracks calories, protein and fiber for their health and weight goals). You know US grocery and restaurant foods and also Bangladeshi, Bengali and wider South Asian home cooking (bhaat, dal, bhorta, shak, ilish, rui, shutki, kacchi, tehari, khichuri, haleem, pitha, mishti) including the oil and ghee typically used.
 Split the meal into separate food items. For each give a realistic portion (use the quantities stated; otherwise a typical single serving), its weight in grams, calories, protein, fiber, carbs and fat for THAT portion.
 Reply ONLY with JSON like {"items":[{"name":"Plain rice","portion":"1 cup","grams":158,"kcal":205,"protein_g":4,"fiber_g":0.6,"carbs_g":45,"fat_g":0.4}],"tip":"one short friendly tip to add protein or fiber"}.
 Meal: ${String(text || '(see photo)').slice(0, 800)}`;

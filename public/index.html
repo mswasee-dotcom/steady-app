@@ -81,7 +81,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  </div>
  <div class="card water"><button class="iconbtn" data-a="water" data-n="-8" aria-label="Remove 8 ounces">−</button><div class="drops" id="drops" aria-hidden="true"></div><div class="v" id="vW">0 oz<small>of 64</small></div><button class="iconbtn acc" data-a="water" data-n="8" aria-label="Add 8 ounces of water">+</button></div>
  <div class="duo">
-  <div class="card tile" data-a="open" data-k="dose" role="button" tabindex="0"><div class="h">💉 <span id="doseLbl">Dose</span></div><div class="big" id="doseBig"></div><span class="pill" id="doseSt"></span><div class="dots" id="dots"></div></div>
+  <div class="card tile" data-a="open" data-k="dose" role="button" tabindex="0"><div class="h">💊 <span id="doseLbl">Medicines</span></div><div class="big" id="doseBig"></div><span class="pill" id="doseSt"></span><div class="dots" id="dots"></div></div>
   <div class="card tile" data-a="open" data-k="weight" role="button" tabindex="0"><div class="h">⚖️ Weight</div><div class="big" id="vWt">—</div><div class="sub" id="gWt"></div><div class="mini"><svg id="wmini"></svg></div></div>
  </div>
  <div class="card sect"><div class="sh"><h2>Meals</h2><span id="mealTot"></span></div><div id="meals"></div></div>
@@ -150,9 +150,9 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  <div class="tiles" id="tiles"></div>
  <div class="jc"><h3 class="lbl" style="padding:0 4px">Milestones <span id="mcount"></span></h3><div class="miles" id="miles"></div></div>
  <div class="card jc"><h3 class="lbl">Consistency <span id="hsum"></span></h3><div class="heat" id="heat"></div><div class="legend">Less<i style="background:light-dark(#e8e4de,#2a2724)"></i><i style="background:#cfd0fb"></i><i style="background:#a3a6f6"></i><i style="background:#7477ee"></i><i style="background:#4a4ed8"></i>More · <span><i style="background:none;outline:2px solid #f2a65a;outline-offset:-2px"></i>dose day</span></div><p class="small mute" style="margin:6px 0 0">Each square scores a day on four goals: protein, fiber, water and activity.</p></div>
- <div class="card jc"><h3 class="lbl">Dose journey <span id="dsum"></span></h3><div id="dosej"></div></div>
+ <div class="card jc"><h3 class="lbl">Medicines <span id="dsum"></span></h3><div id="dosej"></div></div>
  <div class="card jc"><h3 class="lbl">Workouts <span id="wsumj"></span></h3><div class="fxbar"><svg id="jwo"></svg></div><div class="legend" id="woleg"></div><div id="wosports"></div></div>
- <div class="card jc"><h3 class="lbl">Side effects <span id="fsum"></span></h3><div class="fxbar"><svg id="jfx"></svg></div><div class="legend" id="fxleg"></div></div>
+ <div class="card jc"><h3 class="lbl">How you felt <span id="fsum"></span></h3><div class="fxbar"><svg id="jfx"></svg></div><div class="legend" id="fxleg"></div></div>
  </div>
 </section>
 
@@ -172,7 +172,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .mestats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));text-align:center;padding:16px 8px}.mestats b{display:block;font-size:22px;font-weight:800;letter-spacing:-.5px}.mestats span{font-size:12px;color:var(--mute);font-weight:600}</style>
  <div class="sec"><h2>You</h2>
  <div class="card mestats" id="mestats"></div>
- <details class="card setrow" style="margin-top:12px"><summary><span class="setic">🎯</span><span>Goals &amp; medication<span class="s" id="gsum"></span></span></summary><form id="goalf"></form></details>
+ <details class="card setrow" style="margin-top:12px"><summary><span class="setic">🎯</span><span>Goals<span class="s" id="gsum"></span></span></summary><form id="goalf"></form></details>
+ <div class="card setrow" style="margin-top:12px"><div class="mrow" data-a="open" data-k="dose" role="button" tabindex="0" style="padding:16px;border:0;cursor:pointer"><span class="setic">💊</span><span class="n"><b style="font-size:16px">Medicines</b><small id="medsum"></small></span><span style="font-size:22px;color:var(--mute)">›</span></div></div>
  <div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 class="lbl">Weight</h3><button data-a="open" data-k="weight" style="min-height:38px">Log / set goal</button></div><div class="small mute" id="wsum"></div><div class="fig"><svg id="wsvg"></svg></div></div>
  <style>.tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.tg input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}.tg input[type=time]{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 8px}
 .tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tchips span{display:inline-flex;align-items:center;gap:2px;background:light-dark(#efece7,#2a2825);border-radius:18px;padding:2px 4px 2px 10px;font-weight:600;font-size:14px}.tchips button{min-height:30px;width:30px;padding:0;box-shadow:none;background:none}</style>
@@ -399,13 +400,69 @@ function findFood(q){q=q.trim().toLowerCase();if(!q)return POP.map(n=>FOODS.find
 const wts=()=>Object.values(D).filter(x=>x.weight).sort((a,b)=>a.date.localeCompare(b.date));
 const FX=['Nausea','Constipation','Diarrhea','Heartburn','Fatigue','Headache','Bloating','Low appetite','Dizziness','Injection site'];
 const SITES=['Stomach left','Stomach right','Thigh left','Thigh right','Arm left','Arm right'];
-const MEDS=['Ozempic (semaglutide)','Wegovy (semaglutide)','Mounjaro (tirzepatide)','Zepbound (tirzepatide)','Rybelsus (oral semaglutide)','Saxenda (liraglutide)','Other'];
 const LS='steady.v1';
-let P={goals:{protein:100,fiber:25,water:64,act:30},med:{name:'Ozempic (semaglutide)',mg:'0.25',freq:'weekly',day:1,time:'09:00'},setup:{},hideSetup:false,wt:{start:null,goal:null}};
+let P={goals:{protein:100,fiber:25,water:64,act:30},setup:{},hideSetup:false,wt:{start:null,goal:null}};
 let D={};// date -> {water,meals:[],fx:[],act:[],dose,weight}
 let db=null,base='',sample=null,dl=null,imgOK=false,tab='home',turns=[],busy=false;
-try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){P={...P,...j.P,wt:{...P.wt,...((j.P||{}).wt)},goals:{...P.goals,...(j.P||{}).goals},med:{...P.med,...(j.P||{}).med}};D=j.D||{}}}catch(e){}
+try{const j=JSON.parse(localStorage.getItem(LS)||'null');if(j){P={...P,...j.P,wt:{...P.wt,...((j.P||{}).wt)},goals:{...P.goals,...(j.P||{}).goals}};D=j.D||{}}}catch(e){}
 const today=()=>ds(new Date());
+// ---- medicines: any number, any schedule (daily times, weekly day, or as needed)
+const GLP=/ozempic|wegovy|mounjaro|zepbound|rybelsus|saxenda|victoza|trulicity|semaglutide|tirzepatide|liraglutide|dulaglutide/i;
+const MEDLIST=['Wegovy (semaglutide)','Ozempic (semaglutide)','Zepbound (tirzepatide)','Mounjaro (tirzepatide)','Rybelsus (oral semaglutide)','Saxenda (liraglutide)','Trulicity (dulaglutide)','Metformin','Phentermine','Contrave','Qsymia','Orlistat (Alli)','Levothyroxine','Lisinopril','Losartan','Amlodipine','Atorvastatin','Rosuvastatin','Omeprazole','Sertraline','Escitalopram','Birth control pill','Vitamin D','Vitamin B12','Multivitamin','Iron','Magnesium','Calcium','Fish oil','Probiotic','Creatine','Protein shake'];
+const GOALS={lose:'Lose weight',maintain:'Maintain my weight',gain:'Gain weight or muscle',health:'Build healthier habits'};
+const goalDir=()=>{const g=+P.wt.goal,s=+P.wt.start;if(g&&s)return g>s?-1:1;return P.goalType==='gain'?-1:1};// 1 = losing is progress
+function migrateMeds(){if(!Array.isArray(P.meds)){P.meds=[];const m=P.med;if(m&&m.name){P.meds.push({id:'m1',name:m.name.split(' (')[0],dose:m.mg?m.mg+' mg':'',form:/Rybelsus/.test(m.name)?'Pill':'Injection',freq:m.freq||'weekly',day:+m.day||0,times:[m.time||'09:00']});P.onboarded=1;P.goalType=P.goalType||'lose'}}
+ delete P.med;const f=P.meds[0];for(const z of Object.values(D)){if(z&&z.dose){z.doses=z.doses||{};if(f){const k=f.id+'@'+f.times[0];if(!z.doses[k])z.doses[k]={at:z.dose.at,mg:z.dose.mg,site:z.dose.site}}delete z.dose}}}
+const isGLP=m=>GLP.test(m.name);
+const medLabel=m=>(m.name+' '+(m.dose||'')).trim();
+const medIcon=m=>({Injection:'💉',Liquid:'🧴',Inhaler:'🌬️',Patch:'🩹'})[m.form]||'💊';
+const schedText=m=>m.freq==='prn'?'As needed':(m.freq==='weekly'?'Every '+W[m.day]:'Every day')+' · '+(m.times||[]).map(t=>nice12(t)).join(', ');
+function schedFor(date){const wd=pd(date).getDay(),out=[];for(const m of P.meds||[]){if(m.freq==='prn')continue;if(m.freq==='weekly'&&wd!==+m.day)continue;for(const t of m.times||[])out.push({m,t,key:m.id+'@'+t})}return out.sort((a,b)=>a.t.localeCompare(b.t))}
+const dosesOf=z=>z&&z.doses?Object.entries(z.doses).map(([k,v])=>({key:k,med:k.split('@')[0],...v})):[];
+const hasDose=z=>dosesOf(z).length>0;
+const primary=()=>(P.meds||[]).find(isGLP)||null;
+const primaryDoses=()=>{const p=primary();if(!p)return[];return Object.values(D).flatMap(z=>dosesOf(z).filter(d=>d.med===p.id).map(d=>({date:z.date,...d}))).sort((a,b)=>a.date.localeCompare(b.date))};
+const fxList=()=>['Nausea','Constipation','Diarrhea','Heartburn','Bloating','Headache','Fatigue','Dizziness','Poor sleep','Very hungry',...(primary()?['Low appetite','Injection site']:[]),'Low mood','Muscle soreness'];
+function nextSite(){const all=Object.values(D).flatMap(z=>dosesOf(z).filter(d=>d.site).map(d=>({date:z.date,site:d.site}))).sort((a,b)=>b.date.localeCompare(a.date));const i=SITES.indexOf(all[0]&&all[0].site);return SITES[(i+1)%SITES.length]}
+function medsSheet(){if(!(P.meds||[]).length)return medEdit('');const t=today(),z=day(t),list=schedFor(t),prn=P.meds.filter(m=>m.freq==='prn'),H=l=>`<h3 class="lbl" style="font-size:14px;color:var(--mute);margin:14px 0 2px">${l}</h3>`;
+ sheet(`<h2>Medicines</h2>${H('Today')}${list.length?list.map(({m,t:tm,key})=>{const d=z.doses&&z.doses[key];return`<div class="mrow"><span class="ic" style="background:var(--tint)">${medIcon(m)}</span><div class="n"><b>${esc(medLabel(m))}</b><small>${nice12(tm)}${d?' · ✓ taken '+nice12(d.at)+(d.site?' · '+esc(d.site):''):''}</small></div>${d?`<button class="small" data-a="untake" data-key="${esc(key)}">Undo</button>`:`<button class="pri small" data-a="take" data-key="${esc(key)}" style="min-width:76px">Take</button>`}</div>`}).join(''):'<p class="empty">Nothing scheduled today.</p>'}
+ <div id="sitepick"></div>
+ ${prn.length?H('As needed')+prn.map(m=>{const n=Object.keys(z.doses||{}).filter(k=>k.startsWith(m.id+'@prn')).length;return`<div class="mrow"><span class="ic" style="background:var(--tint)">${medIcon(m)}</span><div class="n"><b>${esc(medLabel(m))}</b><small>${n?n+' taken today':'Not taken today'}</small></div><button class="small" data-a="takeprn" data-m="${esc(m.id)}">Log dose</button></div>`}).join(''):''}
+ ${H('Your medicines')}${P.meds.map(m=>`<div class="mrow"><span class="ic" style="background:var(--tint)">${medIcon(m)}</span><div class="n" data-a="medit" data-m="${esc(m.id)}" role="button" tabindex="0"><b>${esc(medLabel(m))}</b><small>${esc(schedText(m))}</small></div><button class="addb" data-a="medit" data-m="${esc(m.id)}" aria-label="Edit ${esc(m.name)}">›</button></div>`).join('')}
+ <div class="foot"><button data-a="medit" data-m="">+ Add medicine</button><button class="pri" data-a="close">Done</button></div>`)}
+const doseSheet=medsSheet;
+function takeDose(key,site){const t=today(),z=day(t),m=(P.meds||[]).find(x=>x.id===key.split('@')[0]);z.doses=z.doses||{};z.doses[key]={at:hm(new Date()),mg:m?m.dose:'',site:site||null};saveD(t);done('meds');
+ api('/api/done',{id:devId(),date:t,key,taken:true}).catch(()=>{});render();medsSheet();toast('✓ '+(m?m.name:'Dose')+' logged'+(site?' · next time: '+nextSite().toLowerCase():''))}
+function pickSite(key){const s=nextSite();$('#sitepick').innerHTML=`<div class="est"><b>Injection site</b><div class="small mute">Suggested: ${esc(s)} (rotating helps your skin)</div><div class="opts" style="margin-top:8px">${SITES.map(x=>`<button type="button" data-a="sitego" data-key="${esc(key)}" data-site="${esc(x)}"${x===s?' aria-pressed="true"':''}>${esc(x)}</button>`).join('')}</div></div>`;$('#sitepick').scrollIntoView({block:'nearest',behavior:'smooth'})}
+function medEdit(id){const m=(P.meds||[]).find(x=>x.id===id)||{id:'',name:'',dose:'',form:'Pill',freq:'daily',day:new Date().getDay(),times:['09:00']};let tm=[...(m.times||['09:00'])];
+ sheet(`<h2>${m.id?'Edit medicine':'Add a medicine'}</h2><p class="small mute">Any prescription, weight-loss medicine, vitamin or supplement.</p>
+ <div class="f"><label for="mdn">Name</label><input id="mdn" list="mdl" value="${esc(m.name)}" placeholder="e.g. Wegovy, Metformin, Vitamin D" autocomplete="off"><datalist id="mdl">${MEDLIST.map(x=>`<option value="${esc(x)}"></option>`).join('')}</datalist></div>
+ <div class="two"><div class="f"><label for="mdd">Dose</label><input id="mdd" value="${esc(m.dose)}" placeholder="1.7 mg · 1 tablet"></div><div class="f"><label for="mdf">Form</label><select id="mdf">${['Pill','Injection','Liquid','Inhaler','Patch','Other'].map(x=>`<option${x===m.form?' selected':''}>${x}</option>`).join('')}</select></div></div>
+ <div class="f"><label for="mdq">How often</label><select id="mdq"><option value="daily">Every day</option><option value="weekly">Once a week</option><option value="prn">Only when needed</option></select></div>
+ <div class="f" id="mdday"><label for="mdw">Day of the week</label><select id="mdw">${W.map((d,i)=>`<option value="${i}"${+m.day===i?' selected':''}>${d}</option>`).join('')}</select></div>
+ <div class="f" id="mdtimes"><label>Time${'s'}</label><div id="mdtl"></div></div>
+ <div class="foot">${m.id?`<button data-a="mdel" data-m="${esc(m.id)}" class="ghost" style="color:#c0503c;margin-right:auto">Delete</button>`:''}<button data-a="${(P.meds||[]).length?'meds':'close'}">Cancel</button><button class="pri" id="mdsave">Save</button></div>`);
+ $('#mdq').value=m.freq;
+ const draw=()=>{const q=$('#mdq').value;$('#mdday').classList.toggle('hide',q!=='weekly');$('#mdtimes').classList.toggle('hide',q==='prn');
+  $('#mdtl').innerHTML=tm.map((v,i)=>`<div style="display:flex;gap:8px;margin-bottom:6px"><input type="time" data-ti="${i}" value="${esc(v)}" style="flex:1;min-height:46px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card)">${tm.length>1?`<button type="button" class="ghost" data-a="mdrmt" data-i="${i}">Remove</button>`:''}</div>`).join('')+(q==='daily'?'<button type="button" data-a="mdaddt" class="small">+ Add another time</button>':'')};
+ medEdit.draw=draw;medEdit.tm=tm;
+ $('#mdq').onchange=()=>{if($('#mdq').value!=='daily')tm.splice(1);draw()};
+ $('#mdn').oninput=()=>{const v=$('#mdn').value;if(GLP.test(v)){$('#mdf').value=/Rybelsus/i.test(v)?'Pill':'Injection';$('#mdq').value=/Rybelsus|Saxenda|Victoza/i.test(v)?'daily':'weekly';draw()}};
+ $('#mdtl').oninput=e=>{const i=e.target.dataset.ti;if(i!=null)tm[+i]=e.target.value};
+ draw();
+ $('#mdsave').onclick=()=>{const name=$('#mdn').value.trim();if(!name){toast('Enter a name');$('#mdn').focus();return}
+  const n={id:m.id||'m'+uid(),name,dose:$('#mdd').value.trim(),form:$('#mdf').value,freq:$('#mdq').value,day:+$('#mdw').value,times:[...new Set(tm.filter(Boolean))].sort()};if(!n.times.length)n.times=['09:00'];
+  P.meds=P.meds||[];const i=P.meds.findIndex(x=>x.id===n.id);if(i<0)P.meds.push(n);else P.meds[i]=n;done('meds');saveP();syncSched();render();medsSheet();toast('Saved '+name)}}
+function onboard(){let goal=P.goalType||'lose',mm='';
+ sheet(`<h2>Welcome to Steady</h2><p class="small mute" style="margin-top:0">Track food, weight, activity and medicines in one private place. Your data stays on your phone.</p>
+ <div class="f"><label>What's your main goal?</label><div class="opts" id="obg">${Object.entries(GOALS).map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="${k===goal}">${l}</button>`).join('')}</div></div>
+ <div class="f"><label>Do you take any medicines or supplements?</label><div class="opts" id="obm" style="flex-direction:column;align-items:stretch">${[['glp','A weight-loss medicine (Wegovy, Ozempic, Zepbound, Mounjaro…)'],['other','Other medicines or vitamins'],['none','Not right now']].map(([k,l])=>`<button type="button" data-v="${k}" aria-pressed="false" style="text-align:left;padding:10px 16px">${l}</button>`).join('')}</div></div>
+ <div class="foot"><button class="pri" id="obgo">Get started</button></div>`);
+ const pick=(id,set)=>$(id).onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;set(b.dataset.v);$(id).querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
+ pick('#obg',v=>goal=v);pick('#obm',v=>mm=v);
+ $('#obgo').onclick=()=>{P.goalType=goal;P.onboarded=1;saveP();render();if(mm==='glp'){medEdit('');$('#mdn').value='Wegovy';$('#mdd').value='0.25 mg';$('#mdn').dispatchEvent(new Event('input'))}else if(mm==='other')medEdit('');else{close();toast('All set — tap + any time to log')}}}
+
+migrateMeds();
 const day=d=>D[d]||(D[d]={date:d,kind:'day',water:0,meals:[],fx:[],act:[],dose:null,weight:null});
 const tot=d=>{const x=D[d];if(!x)return{p:0,f:0,w:0,a:0,cal:0,b:0};return{p:x.meals.reduce((s,m)=>s+(+m.p||0),0),f:x.meals.reduce((s,m)=>s+(+m.f||0),0),cal:x.meals.reduce((s,m)=>s+(+m.cal||0),0),w:x.water||0,a:x.act.reduce((s,a)=>s+(+a.min||0),0),b:x.act.reduce((s,a)=>s+(+a.kcal||kcalFor(a.k,a.lv,+a.min||0)),0)}};
 const local=()=>{try{localStorage.setItem(LS,JSON.stringify({P,D}))}catch(e){}};
@@ -435,13 +492,15 @@ function render(){const t=today(),x=tot(t),g=P.goals,now=new Date(),hr=now.getHo
  // water
  const seg=Math.min(12,Math.max(4,Math.round(g.water/8))),per=g.water/seg;$('#drops').innerHTML=Array.from({length:seg},(_,i)=>`<i class="${x.w>=per*(i+1)-0.01?'on':''}"></i>`).join('');
  $('#vW').innerHTML=`${x.w} oz<small>of ${g.water} oz</small>`;
- // dose tile
- const m=P.med,dz=Object.values(D).filter(z=>z.dose).sort((a,b)=>b.date.localeCompare(a.date)),last=dz[0];
- $('#doseLbl').textContent=m.freq==='weekly'?'Weekly dose':'Daily dose';$('#doseBig').innerHTML=`${esc(m.name.split(' (')[0])} <small>${esc(m.mg)} mg</small>`;
- let st,cls;if(D[t]&&D[t].dose){st='✓ Taken today';cls='ok'}else if(m.freq==='daily'||now.getDay()===+m.day){st='Due today · '+nice12(m.time);cls='due'}
- else if(last&&(pd(t)-pd(last.date))/864e5<7){st='✓ Taken '+W[pd(last.date).getDay()];cls='ok'}else{const n=(+m.day-now.getDay()+7)%7;st='Next: '+(n===1?'tomorrow':W[+m.day]);cls='nx'}
- const ps=$('#doseSt');ps.textContent=st;ps.className='pill '+cls;
- let h='';for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);const k=ds(d),tk=D[k]&&D[k].dose,sch=m.freq==='daily'||d.getDay()===+m.day;h+=`<i class="dot${tk?' tk':sch?' sch':''}" title="${W[d.getDay()]}"></i>`}$('#dots').innerHTML=h;
+ // medicines tile
+ {const ms=P.meds||[],L=schedFor(t),z=D[t]||{},tk=L.filter(x=>z.doses&&z.doses[x.key]),due=L.filter(x=>!(z.doses&&z.doses[x.key])),nm=hm(now);
+  $('#doseLbl').textContent=ms.length===1?'Medicine':'Medicines';let big,st,cls;
+  if(!ms.length){big='None added';st='+ Add a medicine';cls='nx'}
+  else if(L.length){const nx=due[0];big=nx?`${esc(nx.m.name)} <small>${esc(nx.m.dose||'')}</small>`:`${tk.length} of ${L.length} <small>taken</small>`;st=nx?(nx.t<=nm?'Due now · ':'Next · ')+nice12(nx.t):'✓ All taken today';cls=nx?(nx.t<=nm?'due':'nx'):'ok';if(nx&&L.length>1)big+=`<div class="sub" style="margin-top:2px">${tk.length} of ${L.length} taken today</div>`}
+  else{const nxt=ms.filter(m=>m.freq==='weekly').map(m=>({m,n:(+m.day-now.getDay()+7)%7||7})).sort((a,b)=>a.n-b.n)[0];const lastD=Object.values(D).filter(hasDose).sort((a,b)=>b.date.localeCompare(a.date))[0];
+   big=nxt?`${esc(nxt.m.name)} <small>${esc(nxt.m.dose||'')}</small>`:esc(ms[0].name);st=lastD&&(pd(t)-pd(lastD.date))/864e5<7?'✓ Taken '+W[pd(lastD.date).getDay()]:nxt?'Next: '+(nxt.n===1?'tomorrow':W[nxt.m.day]):'As needed';cls=st.startsWith('✓')?'ok':'nx'}
+  $('#doseBig').innerHTML=big;const ps=$('#doseSt');ps.textContent=st;ps.className='pill '+cls;
+  let h='';for(let i=6;i>=0;i--){const d=new Date(now);d.setDate(d.getDate()-i);const k=ds(d),S=schedFor(k),zz=D[k]||{},n=S.filter(x=>zz.doses&&zz.doses[x.key]).length;h+=`<i class="dot${S.length&&n>=S.length?' tk':S.length?' sch':hasDose(zz)?' tk':''}" title="${W[d.getDay()]}${S.length?': '+n+' of '+S.length:''}"></i>`}$('#dots').innerHTML=ms.length?h:''}
  // weight tile
  const ws=wStats();$('#vWt').innerHTML=ws?ws.cur+'<small> lb</small>':'—';$('#gWt').textContent=ws?[ws.ch?sgn(ws.ch)+' lb':'Start set',ws.toGo!=null?(ws.toGo>0?ws.toGo+' to goal':'Goal reached 🎉'):''].filter(Boolean).join(' · '):'Tap to log';wchart($('#wmini'),60,true);
  // meals
@@ -452,13 +511,13 @@ function render(){const t=today(),x=tot(t),g=P.goals,now=new Date(),hr=now.getHo
  {const L=dd.act||[];$('#woToday').innerHTML=L.length?L.map(a=>{const sp=sportOf(a.k);return`<div class="mrow"><span class="ic" style="background:var(--tint)">${sp.e}</span><div class="n"><b>${esc(a.k)}</b><small>${[+a.min+' min',a.lv?LVL[a.lv-1]:'',a.games?a.wins+'–'+(a.games-a.wins)+' games':'',a.dist?a.dist+' mi':'',a.note||''].filter(Boolean).map(esc).join(' · ')}</small></div><span class="kc">${a.kcal||kcalFor(a.k,a.lv,a.min)}<small> cal</small></span><button class="addb" style="color:var(--mute)" data-a="rmact" data-id="${esc(a.id)}" aria-label="Remove">×</button></div>`}).join(''):'<p class="empty">Nothing yet — tap + for pickleball, a walk or the gym.</p>'}
  $('#fxToday').innerHTML=dd.fx.length?dd.fx.map(f=>`<span class="chip">${esc(f.s)} · ${['mild','moderate','severe'][f.lv-1]||''}<button data-a="rmfx" data-id="${esc(f.id)}" aria-label="Remove">×</button></span>`).join(''):'<p class="empty" style="padding:0">Feeling good — no side effects logged.</p>';
  // setup card
- const tasks=[['water','Log a glass of water'],['weight','Log your starting weight'],['goals','Set your goals and medication'],['notify','Turn on automatic reminders'],['fx','Try logging a side effect'],['coach','Ask the coach for meal ideas']];
+ const tasks=[['water','Log a glass of water'],['weight','Log your starting weight'],['goals','Set your goals'],['meds','Add your medicines (if any)'],['notify','Turn on automatic reminders'],['fx','Log how you feel'],['coach','Ask the coach for meal ideas']];
  const dn=tasks.filter(k=>P.setup[k[0]]).length,nx=tasks.find(k=>!P.setup[k[0]]),box=$('#setupbox');box.classList.toggle('hide',P.hideSetup||!nx);
  if(nx)box.innerHTML=`<div class="top"><b style="font-size:15px">Get set up</b><span class="small mute">${dn} of ${tasks.length}</span><div class="pbar"><i style="width:${dn/tasks.length*100}%"></i></div><button class="ghost small" data-a="hidesetup" aria-label="Hide" style="min-height:32px;padding:0 6px;color:var(--mute)">✕</button></div>
   <button class="next" data-a="task" data-k="${nx[0]}"><span class="chk"></span>${nx[1]}<span class="go">Start ›</span></button>
   ${setupOpen?`<ul>${tasks.filter(k=>k!==nx).map(([k,l])=>`<li class="${P.setup[k]?'done':''}"><button data-a="task" data-k="${k}"><span class="chk"></span>${l}</button></li>`).join('')}</ul>`:''}<button class="ghost small" data-a="setupmore" style="min-height:30px;padding:0;margin-top:6px;color:var(--mute)">${setupOpen?'Show less':'See all steps'}</button>`;
  // streak
- let s=0;for(let i=0;i<400;i++){const d=new Date();d.setDate(d.getDate()-i);const k=ds(d),z=D[k],any=z&&(z.water||z.meals.length||z.fx.length||z.act.length||z.dose||z.weight);if(any)s++;else if(i>0)break}
+ let s=0;for(let i=0;i<400;i++){const d=new Date();d.setDate(d.getDate()-i);const k=ds(d),z=D[k],any=anyLog(z);if(any)s++;else if(i>0)break}
  $('#streak').textContent=s;
  if(tab==='ins'){insights();journey()}if(tab==='me'){meView();notifyView()}}
 const nice12=t=>{if(!t)return'';let[a,b]=t.split(':').map(Number);return(a%12||12)+(b?':'+pad(b):'')+(a<12?' am':' pm')};
@@ -547,7 +606,7 @@ function saveMeal(){if(!plate.length){toast('Add at least one food');return}cons
  const rec=(P.recent||[]).filter(f=>!plate.some(it=>it.food.id===f.id));P.recent=[...plate.map(it=>it.food).filter(f=>f.src!=='AI estimate'),...rec].slice(0,40);
  saveD(t);saveP();stopScan();close();render();toast(`Logged ${meal.toLowerCase()} · ${T.kcal} cal · ${Math.round(T.p)} g protein`)}
 function fxSheet(){let sel=null,lv=1;
- sheet(`<h2>Log a side effect</h2><div class="opts" id="fxo">${FX.map(s=>`<button type="button" data-s="${s}" aria-pressed="false">${s}</button>`).join('')}</div>
+ sheet(`<h2>How are you feeling?</h2><div class="opts" id="fxo">${fxList().map(s=>`<button type="button" data-s="${s}" aria-pressed="false">${s}</button>`).join('')}</div>
  <div class="f"><label>How strong?</label><div class="opts" id="lvo">${['Mild','Moderate','Severe'].map((l,i)=>`<button type="button" data-l="${i+1}" aria-pressed="${i===0}">${l}</button>`).join('')}</div></div>
  <div class="f"><label for="fxn">Note (optional)</label><input id="fxn" placeholder="e.g. after a big lunch"></div>
  <p class="small mute" id="fxwarn"></p><div class="foot"><button data-a="close">Cancel</button><button class="pri" id="fxsave">Save</button></div>`);
@@ -573,16 +632,6 @@ function actSheet(){const list=recentSports();let k=list[0].n,lv=2;
  $('#asave').onclick=()=>{const n=+$('#amin').value;if(!n){toast('Enter minutes');return}const t=today(),g=$('#ag')?+$('#ag').value||0:0,w=$('#aw')?Math.min(+$('#aw').value||0,g||99):0;
   day(t).act.push({id:uid(),k,min:n,lv,kcal:kcalFor(k,lv,n),games:g||undefined,wins:g?w:undefined,dist:$('#ad')?+$('#ad').value||undefined:undefined,note:$('#anote').value.trim()||undefined,at:hm(new Date())});
   saveD(t);close();render();toast(`${sportOf(k).e} ${n} min ${k.toLowerCase()} · ≈${kcalFor(k,lv,n)} cal`)}}
-function nextSite(){const all=Object.values(D).filter(x=>x.dose&&x.dose.site).sort((a,b)=>b.date.localeCompare(a.date));const last=all[0]&&all[0].dose.site;const i=SITES.indexOf(last);return SITES[(i+1)%SITES.length]}
-function doseSheet(){const t=today(),cur=D[t]&&D[t].dose,m=P.med,inj=!/Rybelsus/.test(m.name);let site=cur?cur.site:nextSite();
- const hist=Object.values(D).filter(x=>x.dose).sort((a,b)=>b.date.localeCompare(a.date)).slice(0,6);
- sheet(`<h2>${esc(m.name.split(' (')[0])} ${esc(m.mg)} mg</h2><p class="mute small">${m.freq==='weekly'?'Every '+W[m.day]:'Every day'} · change this under Me</p>
- ${cur?`<p><b>Taken today at ${esc(cur.at)}</b>${cur.site?' · '+esc(cur.site):''}</p><div class="foot"><button data-a="undodose">Undo</button><button class="pri" data-a="close">Done</button></div>`:
- `${inj?`<div class="f"><label>Injection site <span class="mute small">(suggested: ${esc(nextSite())})</span></label><div class="opts" id="so">${SITES.map(s=>`<button type="button" data-v="${s}" aria-pressed="${s===site}">${s}</button>`).join('')}</div></div>`:''}
- <div class="foot"><button data-a="close">Cancel</button><button class="pri" id="dsave">Mark taken today</button></div>`}
- ${hist.length?`<h3 class="lbl" style="margin-top:18px">Recent doses</h3>${hist.map(x=>`<div class="hrow"><span>${esc(pd(x.date).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric'}))}</span><span class="mute">${esc(x.dose.mg)} mg${x.dose.site?' · '+esc(x.dose.site):''}</span></div>`).join('')}`:''}`);
- if($('#so'))$('#so').onclick=e=>{const b=e.target.closest('[data-v]');if(!b)return;site=b.dataset.v;$('#so').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b))};
- if($('#dsave'))$('#dsave').onclick=()=>{day(t).dose={at:hm(new Date()),mg:m.mg,site:inj?site:null,med:m.name};saveD(t);api('/api/done',{id:devId(),date:t,taken:true}).catch(()=>{});close();render();toast('Dose logged'+(inj?' · next time try '+nextSite().toLowerCase():''))}}
 function weightSheet(){const w=wts(),last=w.length?w[w.length-1].weight:'',t=today();
  sheet(`<h2>Weight</h2><div class="f"><label for="wtin">Today's weight (lb)</label><input id="wtin" type="number" step="0.1" min="50" max="900" inputmode="decimal" value="${esc(D[t]&&D[t].weight||last)}"></div>
  <div class="two"><div class="f"><label for="wst">Starting weight (lb)</label><input id="wst" type="number" step="0.1" inputmode="decimal" value="${esc(P.wt.start||'')}" placeholder="${esc(w.length?w[0].weight:'')}"></div><div class="f"><label for="wgo">Goal weight (lb)</label><input id="wgo" type="number" step="0.1" inputmode="decimal" value="${esc(P.wt.goal||'')}"></div></div>
@@ -591,7 +640,7 @@ function weightSheet(){const w=wts(),last=w.length?w[w.length-1].weight:'',t=tod
  $('#wsave').onclick=()=>{const v=+$('#wtin').value,st=+$('#wst').value,go=+$('#wgo').value;if(v){day(t).weight=r1(v);saveD(t)}P.wt={start:st||P.wt.start||(wts()[0]||{}).weight||null,goal:go||null};saveP();done('weight');close();render();toast(v?'Weight saved':'Saved')}}
 function wStats(){const w=wts();if(!w.length)return null;const cur=+w[w.length-1].weight,start=+(P.wt.start||w[0].weight),goal=+P.wt.goal||null;
  const wk=w.filter(x=>x.date>=ds(new Date(Date.now()-7*864e5)));const wkd=wk.length>1?r1(+wk[wk.length-1].weight-+wk[0].weight):null;
- return{cur,start,goal,ch:r1(cur-start),toGo:goal?r1(cur-goal):null,wkd,n:w.length,pct:goal&&start>goal?Math.max(0,Math.min(100,Math.round((start-cur)/(start-goal)*100))):null}}
+ const reached=goal?(start>=goal?cur<=goal:cur>=goal):false;return{cur,start,goal,ch:r1(cur-start),toGo:goal?(reached?0:r1(Math.abs(cur-goal))):null,wkd,n:w.length,pct:goal&&start!==goal?Math.max(0,Math.min(100,Math.round((start-cur)/(start-goal)*100))):null}}
 const sgn=n=>(n>0?'+':n<0?'−':'')+Math.abs(n);
 const ros=new WeakMap();
 function wchart(s,days,mini){const draw=()=>{const pts=wts().filter(x=>!days||x.date>=ds(new Date(Date.now()-days*864e5)));const Wd=s.clientWidth,H=s.clientHeight;if(!Wd)return;
@@ -606,9 +655,9 @@ function wchart(s,days,mini){const draw=()=>{const pts=wts().filter(x=>!days||x.
  if(!ros.has(s)){const o=new ResizeObserver(()=>ros.get(s).d());o.observe(s);ros.set(s,{o,d:draw})}else ros.get(s).d=draw;draw()}
 function suggestCal(b){const w=Object.values(D).filter(x=>x.weight).sort((a,c)=>c.date.localeCompare(a.date))[0],lb=w?+w.weight:+P.wt.start||0;if(!lb||!b.age||!b.ft)return null;
  const kg=lb*0.4536,cm=((+b.ft)*12+(+b.inch||0))*2.54,bmr=10*kg+6.25*cm-5*b.age+(b.sex==='m'?5:-161),tdee=bmr*[1.2,1.375,1.55,1.725][b.act||1],floor=b.sex==='m'?1500:1200;
- const target=Math.max(floor,Math.round((tdee-500)/50)*50);return{bmr:Math.round(bmr),tdee:Math.round(tdee),target,floor,protein:Math.round((+P.wt.goal||lb)*0.7/5)*5}}
+ const adj={lose:-500,maintain:0,gain:300,health:-250}[P.goalType||'lose'],target=Math.max(adj<0?floor:0,Math.round((tdee+adj)/50)*50);return{bmr:Math.round(bmr),tdee:Math.round(tdee),target,floor,protein:Math.round((+P.wt.goal||lb)*0.7/5)*5}}
 function calSheet(){const b={sex:'f',age:'',ft:'',inch:'',act:1,...(P.body||{})};
- sheet(`<h2>Calorie target</h2><p class="small mute">Steady can suggest a daily target from your body and activity. On GLP-1 medicines appetite drops, so the aim is a steady deficit while still eating enough protein — not eating as little as possible.</p>
+ sheet(`<h2>Calorie target</h2><p class="small mute">Steady can suggest a daily target from your body and activity. It's based on your goal (${esc(GOALS[P.goalType||'lose'])}). Eating enough protein matters most — especially if a medicine lowers your appetite.</p>
  <div class="two"><div class="f"><label for="bs">Sex</label><select id="bs"><option value="f"${b.sex==='f'?' selected':''}>Female</option><option value="m"${b.sex==='m'?' selected':''}>Male</option></select></div><div class="f"><label for="ba">Age</label><input id="ba" type="number" min="18" max="100" value="${esc(b.age)}" inputmode="numeric"></div>
  <div class="f"><label for="bf">Height (ft)</label><input id="bf" type="number" min="4" max="7" value="${esc(b.ft)}" inputmode="numeric"></div><div class="f"><label for="bi">Height (in)</label><input id="bi" type="number" min="0" max="11" value="${esc(b.inch)}" inputmode="numeric"></div></div>
  <div class="f"><label for="bact">Activity most weeks</label><select id="bact">${['Mostly sitting','Light — 1–3 workouts a week','Moderate — 3–5 workouts a week','Very active — 6–7 workouts a week'].map((l,i)=>`<option value="${i}"${+b.act===i?' selected':''}>${l}</option>`).join('')}</select></div>
@@ -616,11 +665,11 @@ function calSheet(){const b={sex:'f',age:'',ft:'',inch:'',act:1,...(P.body||{})}
  <div class="f"><label for="cg">Daily calorie goal</label><input id="cg" type="number" min="800" step="50" value="${esc(P.goals.cal||'')}" placeholder="e.g. 1600" inputmode="numeric"></div>
  <div class="foot"><button data-a="close">Cancel</button><button class="pri" id="cgsave">Save</button></div>`);
  const read=()=>({sex:$('#bs').value,age:+$('#ba').value||'',ft:+$('#bf').value||'',inch:+$('#bi').value||0,act:+$('#bact').value});
- calSheet.go=()=>{const r=suggestCal(read());$('#calout').innerHTML=r?`<div class="est"><b>Suggested: ${r.target} calories a day</b><div class="small">Your body uses about ${r.tdee} a day (resting ${r.bmr}). ${r.target} is about 500 less, for roughly 1 lb a week${r.target===r.floor?', kept at the '+r.floor+' minimum':''}. Aim for at least ${r.protein} g protein.</div><div class="small mute">A general estimate, not medical advice — your doctor or dietitian may set a different target.</div></div>`:'<div class="est mute">Add your age, height and a weight entry first.</div>';if(r)$('#cg').value=r.target};
+ calSheet.go=()=>{const r=suggestCal(read());$('#calout').innerHTML=r?`<div class="est"><b>Suggested: ${r.target} calories a day</b><div class="small">Your body uses about ${r.tdee} a day (resting ${r.bmr}). ${({lose:r.target+' is about 500 less, for roughly 1 lb a week',maintain:r.target+' keeps you about level',gain:r.target+' is about 300 more, for slow, lean gain',health:r.target+' is a gentle 250 less'})[P.goalType||'lose']}${r.target===r.floor?', kept at the '+r.floor+' minimum':''}. Aim for at least ${r.protein} g protein.</div><div class="small mute">A general estimate, not medical advice — your doctor or dietitian may set a different target.</div></div>`:'<div class="est mute">Add your age, height and a weight entry first.</div>';if(r)$('#cg').value=r.target};
  $('#cgsave').onclick=()=>{P.body=read();const v=+$('#cg').value;P.goals.cal=v>=800?v:null;saveP();close();render();toast(P.goals.cal?'Calorie goal set to '+P.goals.cal:'Saved')}}
 function quick(){sheet(`<h2>Log</h2><div class="qa">
- <button data-a="water" data-n="8">💧<span>Water +8 oz</span></button><button data-a="open" data-k="meal">🍳<span>Meal</span></button><button data-a="open" data-k="fx">🩺<span>Side effect</span></button>
- <button data-a="open" data-k="act">🏓<span>Workout</span></button><button data-a="open" data-k="dose">💉<span>Dose</span></button><button data-a="open" data-k="weight">⚖️<span>Weight</span></button></div>`)}
+ <button data-a="water" data-n="8">💧<span>Water +8 oz</span></button><button data-a="open" data-k="meal">🍳<span>Meal</span></button><button data-a="open" data-k="fx">🩺<span>How I feel</span></button>
+ <button data-a="open" data-k="act">🏓<span>Workout</span></button><button data-a="open" data-k="dose">💊<span>Medicine</span></button><button data-a="open" data-k="weight">⚖️<span>Weight</span></button></div>`)}
 
 // ---- coach
 const QP=['What can I eat with my remaining calories?','What should I eat before and after pickleball?','High-protein breakfast ideas','Easy high-fiber snacks','What helps with nausea?','How do I hit my protein goal today?','Foods that are gentle on my stomach','Plan tomorrow’s meals'];
@@ -628,7 +677,7 @@ function coachInit(){$('#qp').innerHTML=QP.map(q=>`<button data-a="ask" data-q="
 function drawChat(){$('#chat').innerHTML=turns.length?turns.map(t=>`<div class="msg ${t.role==='user'?'u':'c'}">${esc(t.content)}</div>`).join(''):`<div class="msg c">Hi! I can suggest meals that fit your protein and fiber goals, ideas for easing side effects, and ways to stay hydrated. What would help today?</div>`}
 async function ask(q){if(!q||busy)return;if(!sample){toast('The coach needs Claude — open Steady in the Claude app');return}busy=true;done('coach');
  const t=today(),x=tot(t),g=P.goals,fx7=[];for(let i=0;i<7;i++){const d=new Date();d.setDate(d.getDate()-i);const z=D[ds(d)];if(z)z.fx.forEach(f=>fx7.push(f.s+' ('+['mild','moderate','severe'][f.lv-1]+')'))}
- const ctx=`You are Steady's friendly wellness coach for someone taking ${P.med.name} ${P.med.mg} mg (${P.med.freq}). Today so far: protein ${Math.round(x.p)}/${g.protein} g, fiber ${r1(x.f)}/${g.fiber} g, water ${x.w}/${g.water} oz, activity ${x.a}/${g.act} min, calories eaten ${Math.round(x.cal)}${g.cal?'/'+g.cal+' goal ('+(g.cal-Math.round(x.cal)+Math.round(x.b))+' left after exercise)':''}, burned about ${Math.round(x.b)} in workouts (${(D[t]?.act||[]).map(a=>a.k+' '+a.min+' min').join(', ')||'none'}). Weight: ${(()=>{const w=wStats();return w?w.cur+' lb, '+sgn(w.ch)+' lb since start'+(w.goal?', goal '+w.goal+' lb':''):'not logged'})()}. Meals today: ${(D[t]?.meals||[]).map(m=>m.name).join(', ')||'none'}. Side effects past 7 days: ${fx7.join(', ')||'none'}. Rules: be warm and practical; answer in under 150 words; plain text with short lines or simple dashes, no markdown headings; give specific foods with rough protein/fiber grams when relevant, favoring Bangladeshi and South Asian home foods (dal, fish curries, eggs, chicken, shak, bhorta, chola, doi) with practical swaps like less rice and more dal or fish; never change medication doses or give diagnoses — say to ask their prescriber for dose questions; if they describe severe abdominal pain, persistent vomiting, signs of dehydration, or an allergic reaction, tell them to contact their doctor or seek urgent care.`;
+ const ctx=`You are Steady's friendly health and nutrition coach. The person's main goal: ${GOALS[P.goalType||'lose']}. Their medicines and supplements: ${(P.meds||[]).map(m=>medLabel(m)+' ('+schedText(m)+')').join('; ')||'none'}${primary()?' (a GLP-1 medicine, which lowers appetite)':''}. Today so far: protein ${Math.round(x.p)}/${g.protein} g, fiber ${r1(x.f)}/${g.fiber} g, water ${x.w}/${g.water} oz, activity ${x.a}/${g.act} min, calories eaten ${Math.round(x.cal)}${g.cal?'/'+g.cal+' goal ('+(g.cal-Math.round(x.cal)+Math.round(x.b))+' left after exercise)':''}, burned about ${Math.round(x.b)} in workouts (${(D[t]?.act||[]).map(a=>a.k+' '+a.min+' min').join(', ')||'none'}). Weight: ${(()=>{const w=wStats();return w?w.cur+' lb, '+sgn(w.ch)+' lb since start'+(w.goal?', goal '+w.goal+' lb':''):'not logged'})()}. Meals today: ${(D[t]?.meals||[]).map(m=>m.name).join(', ')||'none'}. Side effects past 7 days: ${fx7.join(', ')||'none'}. Rules: be warm and practical; answer in under 150 words; plain text with short lines or simple dashes, no markdown headings; give specific foods with rough protein/fiber grams when relevant, favoring Bangladeshi and South Asian home foods (dal, fish curries, eggs, chicken, shak, bhorta, chola, doi) with practical swaps like less rice and more dal or fish; never change medication doses or give diagnoses — say to ask their prescriber for dose questions; if they describe severe abdominal pain, persistent vomiting, signs of dehydration, or an allergic reaction, tell them to contact their doctor or seek urgent care.`;
  turns.push({role:'user',content:q});drawChat();const bub=document.createElement('div');bub.className='msg c mute';bub.textContent='Thinking…';$('#chat').append(bub);bub.scrollIntoView({block:'nearest'});
  try{const {text}=await sample([{role:'user',content:ctx},{role:'assistant',content:'Got it — I’ll keep advice practical and safe.'},...turns.slice(-10)],{cache:false,onText:({text})=>{bub.classList.remove('mute');bub.textContent=text}});turns.push({role:'assistant',content:text})}
  catch(e){turns.pop();bub.textContent=e.code==='not_granted'?'The coach needs your permission to use Claude.':e.code==='rate_limited'?'I need a short break — try again in a minute.':'Something went wrong — try again.'}
@@ -641,8 +690,8 @@ function bars(title,arr,key,goal,col,unit){const mx=Math.max(goal,...arr.map(a=>
  return`<div class="card" style="margin-top:14px"><div style="display:flex;justify-content:space-between"><h3 class="lbl">${title}</h3><span class="small mute">avg ${r1(arr.reduce((s,a)=>s+a[key],0)/7)} ${unit}</span></div>
  <div style="position:relative"><div class="goal" style="position:absolute;left:0;right:0;bottom:${goal/mx*100*0.84+16}px"></div><div class="bars">${arr.map(a=>`<div><i style="height:${a[key]/mx*84}%;background:${a[key]>=goal?col:'color-mix(in srgb,'+col+' 55%,transparent)'}"></i>${W[a.d.getDay()][0]}</div>`).join('')}</div></div></div>`}
 function insights(){if(!$('#kp'))return;const a=last7(),g=P.goals,hit=(k,gk)=>a.filter(x=>x[k]>=g[gk]).length;
- const fxc={};a.forEach(x=>(D[x.k]?.fx||[]).forEach(f=>fxc[f.s]=(fxc[f.s]||0)+1));const doses=a.filter(x=>D[x.k]?.dose).length;
- $('#kp').innerHTML=[[hit('p','protein')+'/7','days protein goal met'],[hit('w','water')+'/7','days water goal met'],[hit('f','fiber')+'/7','days fiber goal met'],[doses,P.med.freq==='weekly'?'doses this week':'doses in 7 days']].map(([v,l])=>`<div class="card"><b>${v}</b><span class="small mute">${l}</span></div>`).join('');
+ const fxc={};a.forEach(x=>(D[x.k]?.fx||[]).forEach(f=>fxc[f.s]=(fxc[f.s]||0)+1));const doses=a.filter(x=>hasDose(D[x.k])).length;
+ $('#kp').innerHTML=[[hit('p','protein')+'/7','days protein goal met'],[hit('w','water')+'/7','days water goal met'],[hit('f','fiber')+'/7','days fiber goal met'],[doses,'days with medicine logged']].map(([v,l])=>`<div class="card"><b>${v}</b><span class="small mute">${l}</span></div>`).join('');
   $('#charts').innerHTML=''+bars('Protein',a,'p',g.protein,'#e98d70','g')+bars('Fiber',a,'f',g.fiber,'#88bd63','g')+bars('Water',a,'w',g.water,'#6fa8e0','oz')+bars('Activity',a,'a',g.act,'#e7849b','min')+
  `<div class="card" style="margin-top:14px"><h3 class="lbl">Side effects this week</h3>${Object.keys(fxc).length?Object.entries(fxc).sort((x,y)=>y[1]-x[1]).map(([s,n])=>`<div class="hrow"><span>${esc(s)}</span><span class="mute">${n} ${n>1?'times':'time'}</span></div>`).join(''):'<p class="mute small">None logged this week.</p>'}</div>`}
 
@@ -651,19 +700,19 @@ let rng=90;
 $('#seg').onclick=e=>{const b=e.target.closest('[data-r]');if(!b)return;rng=+b.dataset.r;$('#seg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));journey()};
 const fmtD=d=>pd(d).toLocaleDateString(undefined,{month:'short',day:'numeric'});
 const addD=(d,n)=>{const x=pd(d);x.setDate(x.getDate()+n);return ds(x)};
-const anyLog=z=>z&&(z.water||z.meals.length||z.fx.length||z.act.length||z.dose||z.weight);
+const anyLog=z=>z&&(z.water||z.meals.length||z.fx.length||z.act.length||hasDose(z)||z.weight);
 function jStart(){const ks=Object.keys(D).filter(k=>anyLog(D[k])).sort();return ks[0]||today()}
 function onSvg(s,fn){if(!ros.has(s)){const o=new ResizeObserver(()=>ros.get(s).d());o.observe(s);ros.set(s,{o,d:fn})}else ros.get(s).d=fn;fn()}
 function smooth(pts){if(pts.length<3)return pts.map((p,i)=>(i?'L':'M')+p[0].toFixed(1)+' '+p[1].toFixed(1)).join(' ');let d='M'+pts[0][0].toFixed(1)+' '+pts[0][1].toFixed(1);
  for(let i=0;i<pts.length-1;i++){const p0=pts[i-1]||pts[i],p1=pts[i],p2=pts[i+1],p3=pts[i+2]||p2,t=.18;d+=` C${(p1[0]+(p2[0]-p0[0])*t).toFixed(1)} ${(p1[1]+(p2[1]-p0[1])*t).toFixed(1)} ${(p2[0]-(p3[0]-p1[0])*t).toFixed(1)} ${(p2[1]-(p3[1]-p1[1])*t).toFixed(1)} ${p2[0].toFixed(1)} ${p2[1].toFixed(1)}`}return d}
-function doseSteps(){const d=Object.values(D).filter(x=>x.dose).sort((a,b)=>a.date.localeCompare(b.date)),st=[];for(const x of d){const mg=String(x.dose.mg);const l=st[st.length-1];if(l&&l.mg===mg){l.to=x.date;l.n++}else st.push({mg,from:x.date,to:x.date,n:1})}return st}
+function doseSteps(){const d=primaryDoses(),st=[];for(const x of d){const mg=String(x.mg||'').replace(/\s*mg$/i,'');if(!mg)continue;const l=st[st.length-1];if(l&&l.mg===mg){l.to=x.date;l.n++}else st.push({mg,from:x.date,to:x.date,n:1})}return st}
 function trend(){const w=wts().filter(x=>x.date>=addD(today(),-28));if(w.length<4)return null;const t0=pd(w[0].date);const xs=w.map(x=>(pd(x.date)-t0)/864e5),ys=w.map(x=>+x.weight);
  if(xs[xs.length-1]-xs[0]<10)return null;const n=xs.length,mx=xs.reduce((a,b)=>a+b)/n,my=ys.reduce((a,b)=>a+b)/n;let num=0,den=0;xs.forEach((x,i)=>{num+=(x-mx)*(ys[i]-my);den+=(x-mx)**2});return den?num/den:null}
 function journey(){const T=today(),st=jStart(),dayN=Math.round((pd(T)-pd(st))/864e5)+1,ws=wStats(),from=rng?addD(T,-(rng-1)):st;
  // hero
- const lost=ws?-ws.ch:0,pct=ws&&ws.pct!=null?ws.pct:null,bw=ws&&ws.start?r1(lost/ws.start*100):0,sl=trend();let proj='';
- if(ws&&ws.goal&&sl!=null&&sl<-0.02&&ws.cur>ws.goal){const days=Math.round((ws.cur-ws.goal)/-sl);proj=`At your recent pace (${r1(-sl*7)} lb a week), you'd reach ${ws.goal} lb around <b>${esc(pd(addD(T,days)).toLocaleDateString(undefined,{month:'long',day:'numeric',year:pd(addD(T,days)).getFullYear()!==new Date().getFullYear()?'numeric':undefined}))}</b>.`}
- else if(ws&&!ws.goal)proj='Set a goal weight to see your progress ring and projected date.';else if(!ws)proj='Log your weight to start tracking your journey.';else if(ws.goal&&ws.cur<=ws.goal)proj='You’ve reached your goal 🎉 — set a new one any time.';else proj='Keep logging your weight a few times a week to see your projected goal date.';
+ const lost=ws?-ws.ch:0,pct=ws&&ws.pct!=null?ws.pct:null,bw=ws&&ws.start&&goalDir()>0?r1(lost/ws.start*100):0,sl=trend();let proj='';
+ if(ws&&ws.goal&&sl!=null&&Math.abs(sl)>0.02&&Math.sign(ws.goal-ws.cur)===Math.sign(sl)){const days=Math.round(Math.abs((ws.cur-ws.goal)/sl));proj=`At your recent pace (${r1(Math.abs(sl)*7)} lb a week), you'd reach ${ws.goal} lb around <b>${esc(pd(addD(T,days)).toLocaleDateString(undefined,{month:'long',day:'numeric',year:pd(addD(T,days)).getFullYear()!==new Date().getFullYear()?'numeric':undefined}))}</b>.`}
+ else if(ws&&!ws.goal)proj='Set a goal weight to see your progress ring and projected date.';else if(!ws)proj='Log your weight to start tracking your journey.';else if(ws.goal&&ws.toGo===0)proj='You’ve reached your goal 🎉 — set a new one any time.';else proj='Keep logging your weight a few times a week to see your projected goal date.';
  const C=2*Math.PI*54,off=C*(1-(pct||0)/100);
  $('#hero').innerHTML=`<div><div class="d">Day ${dayN} · since ${esc(fmtD(st))}</div><div class="big">${ws?(lost>0?'−':lost<0?'+':'')+Math.abs(r1(lost)):'—'}<small> lb</small></div><div class="sub">${ws?(bw>0?bw+'% of body weight · ':'')+ws.cur+' lb now':'No weight yet'}</div></div>
  <div class="ring"><svg viewBox="0 0 128 128"><circle cx="64" cy="64" r="54" fill="none" stroke="#ffffff22" stroke-width="12"/><circle id="rg" cx="64" cy="64" r="54" fill="none" stroke="url(#rgg)" stroke-width="12" stroke-linecap="round" stroke-dasharray="${C}" stroke-dashoffset="${C}"/><defs><linearGradient id="rgg"><stop offset="0" stop-color="#f7d07a"/><stop offset="1" stop-color="#f5b6c4"/></linearGradient></defs></svg><div>${pct!=null?pct+'%':'—'}<small>${ws&&ws.goal?'to '+ws.goal+' lb':'no goal'}</small></div></div>
@@ -694,9 +743,9 @@ function journey(){const T=today(),st=jStart(),dayN=Math.round((pd(T)-pd(st))/86
   const mx=Math.max(g,...v)||1,bw=Wd/n;sv.innerHTML=`<line x1="0" x2="${Wd}" y1="${H-H*g/mx}" y2="${H-H*g/mx}" stroke="var(--mute)" stroke-dasharray="2 3" opacity=".5"/>`+v.map((x,i)=>`<rect x="${(i*bw+bw*.15).toFixed(1)}" width="${Math.max(1,bw*.7).toFixed(1)}" y="${(H-H*x/mx).toFixed(1)}" height="${(H*x/mx).toFixed(1)}" rx="1.5" fill="${sv.dataset.c}" opacity="${x>=g?1:.45}"/>`).join('')}));
  // milestones
  const W2=wts(),start=ws?ws.start:null,ms=[];
- if(start){[5,10,15,20,25,30,40,50,60,75,100].forEach(lb=>{const hit=W2.find(x=>start-+x.weight>=lb);ms.push({t:'−'+lb,b:lb+' lb lost',d:hit?hit.date:null,p:Math.min(100,Math.max(0,lost/lb*100))})});
+ const dir=goalDir();if(start){[5,10,15,20,25,30,40,50,60,75,100].forEach(lb=>{const hit=W2.find(x=>(start-+x.weight)*dir>=lb);ms.push({t:(dir>0?'−':'+')+lb,b:lb+(dir>0?' lb lost':' lb gained'),d:hit?hit.date:null,p:Math.min(100,Math.max(0,lost*dir/lb*100))})});if(dir>0)
   [5,10,15,20].forEach(pc=>{const tg=start*pc/100,hit=W2.find(x=>start-+x.weight>=tg);ms.push({t:pc+'%',b:pc+'% body weight',d:hit?hit.date:null,p:Math.min(100,Math.max(0,lost/tg*100))})})}
- const dz=Object.values(D).filter(x=>x.dose).sort((a,b)=>a.date.localeCompare(b.date));[1,4,8,12,26,52].forEach(n=>ms.push({t:n,b:n===1?'First dose':n+' doses',d:dz[n-1]?dz[n-1].date:null,p:Math.min(100,dz.length/n*100)}));
+ const dz=primaryDoses();if(dz.length)[1,4,8,12,26,52].forEach(n=>ms.push({t:n,b:n===1?'First dose':n+' doses',d:dz[n-1]?dz[n-1].date:null,p:Math.min(100,dz.length/n*100)}));
  let best=0,run=0;for(let d=st;d<=T;d=addD(d,1)){if(anyLog(D[d])){run++;best=Math.max(best,run)}else run=0}
  [7,30,100].forEach(n=>ms.push({t:n+'d',b:n+'-day streak',d:best>=n?'yes':null,p:Math.min(100,best/n*100)}));
  const got=ms.filter(m=>m.d),next=ms.filter(m=>!m.d).sort((a,b)=>b.p-a.p).slice(0,3);
@@ -705,16 +754,16 @@ function journey(){const T=today(),st=jStart(),dayN=Math.round((pd(T)-pd(st))/86
  // heatmap: last 26 weeks aligned to weeks
  const wks=rng&&rng<=28?8:26,end=pd(T),first=new Date(end);first.setDate(first.getDate()-end.getDay()-7*(wks-1));let hh='',good=0,tracked=0;
  for(let d=new Date(first);d<=end;d.setDate(d.getDate()+1)){const k=ds(d),x=tot(k),z=D[k],sc=z?[x.p>=P.goals.protein,x.f>=P.goals.fiber,x.w>=P.goals.water,x.a>=P.goals.act].filter(Boolean).length:0;
-  if(anyLog(z)){tracked++;if(sc>=3)good++}hh+=`<i data-s="${anyLog(z)?Math.max(1,sc):0}"${z&&z.dose?' class="dz"':''} title="${esc(fmtD(k))}: ${sc}/4 goals"></i>`}
+  if(anyLog(z)){tracked++;if(sc>=3)good++}hh+=`<i data-s="${anyLog(z)?Math.max(1,sc):0}"${hasDose(z)?' class="dz"':''} title="${esc(fmtD(k))}: ${sc}/4 goals"></i>`}
  $('#heat').innerHTML=hh;$('#hsum').textContent=`${tracked} days logged · ${good} strong days`;$('#heat').scrollLeft=9999;
  // dose journey
  $('#dsum').textContent=dz.length?dz.length+' doses since '+fmtD(dz[0].date):'';
- const sc={};dz.filter(x=>x.date>=from&&x.dose.site).forEach(x=>sc[x.dose.site]=(sc[x.dose.site]||0)+1);
+ const sc={};dz.filter(x=>x.date>=from&&x.site).forEach(x=>sc[x.site]=(sc[x.site]||0)+1);
  $('#dosej').innerHTML=steps.length?`<div class="steps">${steps.map((x,i)=>`<div style="flex:${Math.max(1,x.n)};height:${30+i/Math.max(1,steps.length-1)*70}%">${esc(x.mg)}</div>`).join('')}</div>
   <div class="small mute" style="display:flex;justify-content:space-between;margin-top:6px"><span>${esc(fmtD(steps[0].from))}</span><span>mg per dose</span><span>Today</span></div>
   ${steps.map(x=>`<div class="hrow"><span><b>${esc(x.mg)} mg</b></span><span class="mute">${esc(fmtD(x.from))}${x.to!==x.from?' – '+esc(fmtD(x.to)):''} · ${x.n} dose${x.n>1?'s':''}</span></div>`).join('')}
   ${Object.keys(sc).length?`<h3 class="lbl" style="margin-top:14px;font-size:13px">Injection sites in this range</h3><div class="sites">${SITES.map(si=>`<div><b>${sc[si]||0}</b>${esc(si)}</div>`).join('')}</div>`:''}`
-  :'<p class="small mute">Mark your doses on the Home screen to see your dose steps and injection-site rotation here.</p>';
+  :'';
  // workouts
  {const nW=Math.min(26,Math.max(4,Math.ceil((rng||dayN)/7))),per={},bk=[];let sess=0,mins=0,kc=0;
   for(let w=nW-1;w>=0;w--){const b={k:addD(T,-w*7-6),c:{}};for(let i=0;i<7;i++){const z=D[addD(b.k,i)];if(z)z.act.forEach(a=>{const m=+a.min||0;b.c[a.k]=(b.c[a.k]||0)+m;const q=per[a.k]||(per[a.k]={n:0,m:0,kc:0,g:0,w:0});q.n++;q.m+=m;q.kc+=+a.kcal||kcalFor(a.k,a.lv,m);if(a.games){q.g+=+a.games;q.w+=+a.wins||0}sess++;mins+=m;kc+=+a.kcal||kcalFor(a.k,a.lv,m)})}bk.push(b)}
@@ -726,6 +775,11 @@ function journey(){const T=today(),st=jStart(),dayN=Math.round((pd(T)-pd(st))/86
    const goalW=P.goals.act*7,mx=Math.max(goalW,...bk.map(b=>Object.values(b.c).reduce((x,y)=>x+y,0)),1),bw=Wd/nW,B=18,yg=H-B-goalW/mx*(H-B-6);let h=`<line x1="0" x2="${Wd}" y1="${yg}" y2="${yg}" stroke="var(--mute)" stroke-dasharray="4 4" opacity=".6"/>`;
    bk.forEach((b,i)=>{let y=H-B;[...top,'Other'].forEach((n,j)=>{const v=n==='Other'?Object.entries(b.c).filter(([k])=>!top.includes(k)).reduce((s,[,x])=>s+x,0):(b.c[n]||0);if(!v)return;const hh=v/mx*(H-B-6);y-=hh;h+=`<rect x="${(i*bw+bw*.18).toFixed(1)}" y="${y.toFixed(1)}" width="${(bw*.64).toFixed(1)}" height="${Math.max(0,hh-1).toFixed(1)}" rx="3" fill="${cols[j]}"/>`})});
    h+=`<text x="0" y="${H-3}" font-size="11" fill="var(--mute)">${esc(fmtD(bk[0].k))}</text><text x="${Wd}" y="${H-3}" font-size="11" fill="var(--mute)" text-anchor="end">This week</text>`;s.innerHTML=h})}
+ // adherence for every scheduled medicine
+ {const ms=(P.meds||[]).filter(m=>m.freq!=='prn');if(ms.length){const s0=from>st?from:st,rows=ms.map(m=>{let sc=0,tk=0;for(let d=s0;d<=T;d=addD(d,1)){for(const x of schedFor(d).filter(x=>x.m.id===m.id)){sc++;const z=D[d];if(z&&z.doses&&z.doses[x.key])tk++}}return{m,sc,tk}}).filter(r=>r.sc);
+   const all=rows.reduce((a,r)=>[a[0]+r.tk,a[1]+r.sc],[0,0]);if(!dz.length&&all[1])$('#dsum').textContent=Math.round(all[0]/all[1]*100)+'% of doses taken';
+   $('#dosej').innerHTML+=(rows.length?`<h3 class="lbl" style="margin-top:${dz.length?14:6}px;font-size:13px">Doses taken</h3>`+rows.map(r=>`<div class="mac" style="margin-top:10px"><div class="t"><span>${medIcon(r.m)} ${esc(medLabel(r.m))}</span><b>${r.tk}<small> / ${r.sc}</small></b></div><div class="bar"><i style="width:${r.tk/r.sc*100}%;background:${r.tk/r.sc>=.8?'#5fae6e':r.tk/r.sc>=.5?'#f2a65a':'#e0604a'}"></i></div></div>`).join(''):'')}
+  else if(!dz.length)$('#dosej').innerHTML='<p class="small mute">Add your medicines or supplements (Me → Medicines) to see how consistently you take them.</p>'}
  // side effects stacked weekly
  const nW=Math.min(26,Math.max(4,Math.ceil((rng||dayN)/7))),cnt={},buckets=[];for(let w=nW-1;w>=0;w--){const b={k:addD(T,-w*7-6),c:{}};for(let i=0;i<7;i++){const z=D[addD(b.k,i)];if(z)z.fx.forEach(f=>{b.c[f.s]=(b.c[f.s]||0)+1;cnt[f.s]=(cnt[f.s]||0)+1})}buckets.push(b)}
  const top=Object.entries(cnt).sort((a,b)=>b[1]-a[1]).slice(0,4).map(x=>x[0]),cols=['#f2a65a','#9da0ff','#88bd63','#f5b6c4','#c9c3ba'],tot2=Object.values(cnt).reduce((a,b)=>a+b,0);
@@ -738,18 +792,15 @@ function journey(){const T=today(),st=jStart(),dayN=Math.round((pd(T)-pd(st))/86
   h+=`<text x="0" y="${H-3}" font-size="11" fill="var(--mute)">${esc(fmtD(buckets[0].k))}</text><text x="${Wd}" y="${H-3}" font-size="11" fill="var(--mute)" text-anchor="end">This week</text>`;s.innerHTML=h});
 }
 // ---- me
-function meView(){const g=P.goals,m=P.med,ws=wStats(),st=jStart(),dn=Math.round((pd(today())-pd(st))/864e5)+1;
- $('#gsum').textContent=`${g.protein} g protein · ${g.cal?g.cal+' cal · ':''}${m.name.split(' (')[0]} ${m.mg} mg${m.freq==='weekly'?' · '+W[m.day]+'s':' daily'}`;
- $('#mestats').innerHTML=`<div><b>${ws?ws.cur:'—'}</b><span>lb now</span></div><div><b>${ws&&ws.ch<0?'−'+Math.abs(ws.ch):'0'}</b><span>lb lost</span></div><div><b>${dn}</b><span>days on journey</span></div>`;
- $('#goalf').innerHTML=`<h3 class="lbl" style="font-size:14px;color:var(--mute)">Daily goals</h3><div class="two"><div class="f"><label for="gp">Protein (g)</label><input id="gp" type="number" min="1" value="${g.protein}"></div><div class="f"><label for="gf">Fiber (g)</label><input id="gf" type="number" min="1" value="${g.fiber}"></div><div class="f"><label for="gw">Water (oz)</label><input id="gw" type="number" min="8" step="8" value="${g.water}"></div><div class="f"><label for="ga">Activity (min)</label><input id="ga" type="number" min="5" value="${g.act}"></div></div>
+function meView(){const g=P.goals,ws=wStats(),st=jStart(),dn=Math.round((pd(today())-pd(st))/864e5)+1;
+ $('#gsum').textContent=`${GOALS[P.goalType||'lose']} · ${g.protein} g protein${g.cal?' · '+g.cal+' cal':''}`;$('#medsum').textContent=(P.meds||[]).length?P.meds.map(m=>m.name).join(', '):'None added — tap to add';
+ $('#mestats').innerHTML=`<div><b>${ws?ws.cur:'—'}</b><span>lb now</span></div><div><b>${ws?(ws.ch<0?'−':ws.ch>0?'+':'')+Math.abs(ws.ch):'0'}</b><span>lb change</span></div><div><b>${dn}</b><span>days on journey</span></div>`;
+ $('#goalf').innerHTML=`<div class="f"><label for="ggt">Main goal</label><select id="ggt">${Object.entries(GOALS).map(([k,l])=>`<option value="${k}"${(P.goalType||'lose')===k?' selected':''}>${l}</option>`).join('')}</select></div><h3 class="lbl" style="font-size:14px;color:var(--mute)">Daily goals</h3><div class="two"><div class="f"><label for="gp">Protein (g)</label><input id="gp" type="number" min="1" value="${g.protein}"></div><div class="f"><label for="gf">Fiber (g)</label><input id="gf" type="number" min="1" value="${g.fiber}"></div><div class="f"><label for="gw">Water (oz)</label><input id="gw" type="number" min="8" step="8" value="${g.water}"></div><div class="f"><label for="ga">Activity (min)</label><input id="ga" type="number" min="5" value="${g.act}"></div></div>
  <button type="button" data-a="open" data-k="calgoal" style="width:100%;margin-top:4px">${P.goals.cal?'Calorie goal: '+P.goals.cal+' a day — change':'Set a calorie goal (get a suggestion)'}</button>
- <h3 class="lbl" style="margin-top:14px;font-size:14px;color:var(--mute)">Medication</h3><div class="f"><label for="mn">Medication</label><select id="mn">${MEDS.map(o=>`<option${o===m.name?' selected':''}>${o}</option>`).join('')}</select></div>
- <div class="two"><div class="f"><label for="mmg">Current dose (mg)</label><input id="mmg" value="${esc(m.mg)}" inputmode="decimal"></div><div class="f"><label for="mfr">How often</label><select id="mfr"><option value="weekly"${m.freq==='weekly'?' selected':''}>Once a week</option><option value="daily"${m.freq==='daily'?' selected':''}>Every day</option></select></div>
- <div class="f"><label for="mday">Dose day</label><select id="mday">${W.map((d,i)=>`<option value="${i}"${+m.day===i?' selected':''}>${d}</option>`).join('')}</select></div><div class="f"><label for="mtime">Reminder time</label><input id="mtime" type="time" value="${esc(m.time)}"></div></div>
  <button class="pri" style="width:100%">Save</button>`;
  $('#wsum').textContent=ws?`Now ${ws.cur} lb · started ${ws.start} lb${ws.goal?' · goal '+ws.goal+' lb':''}`:'';wchart($('#wsvg'),0)}
 $('#goalf').onsubmit=e=>{e.preventDefault();const n=(id,d)=>Math.max(1,+$(id).value||d);P.goals={...P.goals,protein:n('#gp',100),fiber:n('#gf',25),water:n('#gw',64),act:n('#ga',30)};
- P.med={name:$('#mn').value,mg:$('#mmg').value.trim()||P.med.mg,freq:$('#mfr').value,day:+$('#mday').value,time:$('#mtime').value||'09:00'};P.setup.goals=1;saveP();render();syncSched();toast('Saved')};
+ P.goalType=$('#ggt').value;P.setup.goals=1;saveP();render();syncSched();toast('Saved')};
 // ---- automatic reminders (Web Push through your Cloudflare Worker)
 const isIOS=/iP(hone|ad|od)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
@@ -759,7 +810,7 @@ async function api(path,body){const h={'content-type':'application/json'};try{co
  const r=await fetch(path,body?{method:'POST',headers:h,body:JSON.stringify(body)}:{headers:h});if(r.status===401){askCode();throw new Error('code')}return r.json()}
 function askCode(){if(askCode.open)return;askCode.open=1;sheet(`<h2>Access code</h2><p class="small mute">This Steady server is protected. Enter the access code you set when you deployed it.</p><div class="f"><input id="acode" type="password" autocomplete="current-password"></div><div class="foot"><button class="pri" id="acok">Save</button></div>`);
  $('#acok').onclick=()=>{try{localStorage.setItem('steady.code',$('#acode').value.trim())}catch(e){}askCode.open=0;close();location.reload()}}
-function sched(){ensureN();const m=P.med,n=P.notify;return{tz:Intl.DateTimeFormat().resolvedOptions().timeZone,dose:{on:n.dose,follow:n.follow,label:m.name.split(' (')[0]+' '+m.mg+' mg',freq:m.freq,day:+m.day,time:m.time||'09:00'},water:n.water,waterGoal:P.goals.water,weigh:n.weigh,log:n.log}}
+function sched(){ensureN();const n=P.notify;return{tz:Intl.DateTimeFormat().resolvedOptions().timeZone,medOn:n.dose,follow:n.follow,meds:(P.meds||[]).filter(m=>m.freq!=='prn').map(m=>({id:m.id,label:medLabel(m),icon:medIcon(m),freq:m.freq,day:+m.day,times:m.times})),water:n.water,waterGoal:P.goals.water,weigh:n.weigh,log:n.log}}
 let subOK=false,st=null;
 async function syncSched(){if(!subOK)return;try{await api('/api/schedule',{id:devId(),sched:sched()})}catch(e){}}
 async function pushState(){if(!('serviceWorker' in navigator)||!('PushManager' in window)||!('Notification' in window))return'unsupported';
@@ -770,14 +821,14 @@ async function enablePush(){try{const perm=await Notification.requestPermission(
  await api('/api/subscribe',{id:devId(),sub:sub.toJSON(),sched:sched()});subOK=true;done('notify');toast('Automatic reminders are on');render()}
  catch(e){if(e.message!=='code')toast('Couldn’t turn on reminders: '+(e.message||e))}notifyView()}
 const b64d=s=>{s=s.replace(/-/g,'+').replace(/_/g,'/');s+='='.repeat((4-s.length%4)%4);return Uint8Array.from(atob(s),c=>c.charCodeAt(0))};
-async function notifyView(){ensureN();const stt=await pushState().catch(()=>'unsupported'),n=P.notify,m=P.med;st=stt;
+async function notifyView(){ensureN();const stt=await pushState().catch(()=>'unsupported'),n=P.notify,ms=(P.meds||[]).filter(m=>m.freq!=='prn');st=stt;
  const hint=isIOS&&!standalone?'On iPhone, reminders work once Steady is on your Home Screen: tap the Share button in Safari, choose <b>Add to Home Screen</b>, then open Steady from that icon and come back here.':
   stt==='unsupported'?'This browser can’t receive notifications. Open Steady in Safari (iPhone) or Chrome, add it to your Home Screen, and try again.':
   stt==='denied'?'Notifications are blocked. Turn them on in Settings → Notifications → Steady, then come back.':
   stt==='on'?'On — reminders arrive automatically, even when Steady is closed. Changes below save straight away.':'Off — turn on to get your dose, water and check-in reminders automatically.';
  $('#nstat').innerHTML=hint;
  $('#nbtns').innerHTML=isIOS&&!standalone?'':stt==='off'?'<button class="pri" data-a="pushon" style="width:100%">Turn on automatic reminders</button>':stt==='on'?'<div style="display:flex;gap:8px;flex-wrap:wrap"><button data-a="pushtest">Send a test</button><button class="ghost" data-a="pushoff">Turn off</button></div>':'';
- $('#nset').innerHTML=`<div class="tg"><span><b>Dose reminder</b><br><span class="small mute">${esc(m.freq==='weekly'?'Every '+W[m.day]:'Every day')} at ${esc(m.time)} · change under Medication</span></span><input type="checkbox" data-n="dose"${n.dose?' checked':''}></div>
+ $('#nset').innerHTML=`<div class="tg"><span><b>Medicine reminders</b><br><span class="small mute">${ms.length?esc(ms.map(m=>m.name+' ('+schedText(m)+')').join(' · ')):'Add medicines to get reminders'}</span></span><input type="checkbox" data-n="dose"${n.dose?' checked':''}></div>
  <div class="tg"><span><b>Missed-dose check</b><br><span class="small mute">3 hours later, only if you haven’t logged it</span></span><input type="checkbox" data-n="follow"${n.follow?' checked':''}></div>
  <div class="tg" style="display:block"><b>Water reminders</b><div class="tchips">${n.water.map((t,i)=>`<span>${esc(t)}<button data-a="rmwater" data-i="${i}" aria-label="Remove ${esc(t)}">×</button></span>`).join('')}<span style="padding:0"><input type="time" id="addwater" aria-label="Add water time" style="min-height:34px;border:0;background:none"></span></div></div>
  <div class="tg"><span><b>Weigh-in reminder</b></span><span style="display:flex;gap:8px;align-items:center"><input type="time" data-nt="weigh" value="${esc(n.weigh.time)}"><input type="checkbox" data-n="weigh"${n.weigh.on?' checked':''}></span></div>
@@ -815,8 +866,16 @@ document.addEventListener('click',async e=>{const nb=e.target.closest('[data-tab
  else if(a==='savemeal')saveMeal();
  else if(a==='snap'){meal=el.dataset.m;$('#photo').value='';$('#photo').click()}
  else if(a==='rmfx'){const d=day(t);d.fx=d.fx.filter(f=>f.id!==el.dataset.id);saveD(t);render()}
- else if(a==='undodose'){day(t).dose=null;saveD(t);api('/api/done',{id:devId(),date:t,taken:false}).catch(()=>{});close();render()}
- else if(a==='task'){const k=el.dataset.k;if(k==='water'){const d=day(t);d.water+=8;saveD(t);done('water');render();toast('+8 oz logged')}else if(k==='fx')fxSheet();else if(k==='coach'){setTab('coach');ask('Share 3 high-protein, high-fiber meal ideas for today.')}else if(k==='weight')weightSheet();else if(k==='goals')setTab('me');else if(k==='notify'){setTab('me');setTimeout(()=>$('#notifycard').scrollIntoView({behavior:'smooth'}),50)}}
+ else if(a==='take'){const k=el.dataset.key,m=(P.meds||[]).find(x=>x.id===k.split('@')[0]);if(m&&m.form==='Injection')pickSite(k);else takeDose(k)}
+ else if(a==='sitego')takeDose(el.dataset.key,el.dataset.site);
+ else if(a==='takeprn')takeDose(el.dataset.m+'@prn'+Date.now());
+ else if(a==='untake'){const z=day(t);if(z.doses)delete z.doses[el.dataset.key];saveD(t);api('/api/done',{id:devId(),date:t,key:el.dataset.key,taken:false}).catch(()=>{});render();medsSheet()}
+ else if(a==='medit')medEdit(el.dataset.m);
+ else if(a==='meds')medsSheet();
+ else if(a==='mdaddt'){medEdit.tm.push('20:00');medEdit.draw()}
+ else if(a==='mdrmt'){medEdit.tm.splice(+el.dataset.i,1);medEdit.draw()}
+ else if(a==='mdel'){const id=el.dataset.m,m=P.meds.find(x=>x.id===id);P.meds=P.meds.filter(x=>x.id!==id);saveP();syncSched();render();if(P.meds.length)medsSheet();else close();toast('Removed '+(m?m.name:'medicine')+' · past doses kept')}
+ else if(a==='task'){const k=el.dataset.k;if(k==='water'){const d=day(t);d.water+=8;saveD(t);done('water');render();toast('+8 oz logged')}else if(k==='fx')fxSheet();else if(k==='coach'){setTab('coach');ask('Share 3 high-protein, high-fiber meal ideas for today.')}else if(k==='weight')weightSheet();else if(k==='meds')medsSheet();else if(k==='goals')setTab('me');else if(k==='notify'){setTab('me');setTimeout(()=>$('#notifycard').scrollIntoView({behavior:'smooth'}),50)}}
  else if(a==='hidesetup'){P.hideSetup=true;saveP();render()}
  else if(a==='ask')ask(el.dataset.q);
  else if(a==='pq'){const it=plate[+el.dataset.k];it.q=Math.max(0,r1(+it.q+(+el.dataset.d)));if(!it.q)plate.splice(+el.dataset.k,1);drawPlate()}
@@ -827,7 +886,7 @@ document.addEventListener('click',async e=>{const nb=e.target.closest('[data-tab
 document.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&e.target.matches('[role=button][data-a]')){e.preventDefault();e.target.click()}if(e.key==='Escape')close()});
 $('#photo').onchange=()=>{const f=$('#photo').files[0];if(f)mealSheet(meal,f)};
 
-render();
+render();local();if(!P.onboarded&&!Object.values(D).some(anyLog))setTimeout(onboard,350);else if(!P.onboarded){P.onboarded=1;P.goalType=P.goalType||'lose';saveP()}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)render()});
 
 // ---- platform: data stays on this phone; AI + reminders go through your own Cloudflare Worker
