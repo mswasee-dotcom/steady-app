@@ -64,6 +64,10 @@ async function api(req, env, url) {
     return json({ ok: r.ok, status: r.status, detail: r.ok ? '' : await r.text() });
   }
   if (p === '/api/ai') return json(await ai(env, body));
+  if (p === '/api/food/search') return json(await foodSearch(env, url.searchParams.get('q') || ''));
+  if (p.startsWith('/api/food/barcode/')) return json(await foodBarcode(env, p.split('/').pop()));
+  if (p === '/api/estimate') return json(await estimate(env, body));
+  if (p === '/api/health') return json(await health(env));
   return json({ error: 'not found' }, 404);
 }
 
@@ -187,9 +191,135 @@ async function ai(env, { messages, image }) {
         await env.AI.run(VISION_MODEL, { prompt: 'agree' }); // one-time license acceptance
         r = await run();
       }
-      return { text: r.response || '' };
+      return { text: asText(r) };
     } catch (e) { /* fall back to text-only */ }
   }
   const r = await env.AI.run(TEXT_MODEL, { messages: msgs, max_tokens: 700 });
-  return { text: r.response || '' };
+  return { text: asText(r) };
+}
+// Workers AI sometimes hands back already-parsed JSON instead of a string — normalise it.
+const asText = r => { const v = r && (r.response !== undefined ? r.response : r.result && r.result.response); return v == null ? '' : typeof v === 'string' ? v : JSON.stringify(v); };
+function parseJSON(v) {
+  if (v && typeof v === 'object') return v;
+  const t = String(v || ''), a = t.indexOf('{'), b = t.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('AI reply had no JSON');
+  return JSON.parse(t.slice(a, b + 1));
+}
+
+// ---------- food database: USDA FoodData Central (US store brands + generic foods) + Open Food Facts (worldwide barcodes) ----------
+const UA = 'Steady/1.0 (personal GLP-1 tracker; https://github.com/mswasee-dotcom/steady)';
+const num = v => { const n = +v; return isFinite(n) ? Math.round(n * 10) / 10 : 0; };
+function fromUSDA(f) {
+  const g = id => { const x = (f.foodNutrients || []).find(n => n.nutrientId === id || n.nutrientNumber === String(id)); return x ? x.value : null; };
+  const kcal = g(1008) ?? g(208) ?? g(2047) ?? g(2048);
+  if (kcal == null) return null;
+  const unit = (f.servingSizeUnit || '').toLowerCase(), sg = unit === 'g' || unit === 'grm' || unit === 'ml' || unit === 'mlt' ? +f.servingSize : null;
+  return {
+    id: 'usda:' + f.fdcId, src: 'USDA', name: titleCase(f.description || ''), brand: titleCase(f.brandName || f.brandOwner || ''),
+    per100: { kcal: num(kcal), p: num(g(1003) ?? g(203)), f: num(g(1079) ?? g(291)), c: num(g(1005) ?? g(205)), fat: num(g(1004) ?? g(204)) },
+    serving: sg ? { label: (f.householdServingFullText ? f.householdServingFullText + ' · ' : '') + Math.round(sg) + (unit.startsWith('m') ? ' ml' : ' g'), g: sg } : null,
+    upc: f.gtinUpc || '', kind: f.dataType || '',
+  };
+}
+function fromOFF(p) {
+  const n = p.nutriments || {}; const kcal = n['energy-kcal_100g'] ?? (n.energy_100g != null ? n.energy_100g / 4.184 : null);
+  if (kcal == null || !p.product_name) return null;
+  const sg = +p.serving_quantity || null;
+  return {
+    id: 'off:' + (p.code || p._id), src: 'Open Food Facts', name: p.product_name, brand: (p.brands || '').split(',')[0].trim(),
+    per100: { kcal: num(kcal), p: num(n.proteins_100g), f: num(n.fiber_100g), c: num(n.carbohydrates_100g), fat: num(n.fat_100g) },
+    serving: sg ? { label: (p.serving_size || Math.round(sg) + ' g'), g: sg } : null, upc: p.code || '', img: p.image_front_small_url || '',
+  };
+}
+const titleCase = t => t.length > 3 && t === t.toUpperCase() ? t.toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : t;
+async function cached(key, ttl, fn) {
+  const c = caches.default, req = new Request('https://steady-cache.local/' + encodeURIComponent(key));
+  const hit = await c.match(req); if (hit) return hit.json();
+  const v = await fn();
+  await c.put(req, new Response(JSON.stringify(v), { headers: { 'cache-control': 'public, max-age=' + ttl } }));
+  return v;
+}
+async function usdaSearch(env, q, types) {
+  const u = new URL('https://api.nal.usda.gov/fdc/v1/foods/search');
+  u.searchParams.set('api_key', env.USDA_KEY || 'DEMO_KEY'); u.searchParams.set('query', q); u.searchParams.set('pageSize', '25');
+  u.searchParams.set('dataType', types);
+  const r = await fetch(u, { headers: { 'user-agent': UA } });
+  if (!r.ok) throw new Error('USDA ' + r.status);
+  const j = await r.json();
+  return (j.foods || []).map(fromUSDA).filter(Boolean);
+}
+async function offSearch(q) {
+  const u = new URL('https://world.openfoodfacts.org/cgi/search.pl');
+  u.searchParams.set('search_terms', q); u.searchParams.set('search_simple', '1'); u.searchParams.set('json', '1'); u.searchParams.set('page_size', '20');
+  u.searchParams.set('fields', 'code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url');
+  const r = await fetch(u, { headers: { 'user-agent': UA } });
+  if (!r.ok) throw new Error('OFF ' + r.status);
+  const j = await r.json();
+  return (j.products || []).map(fromOFF).filter(Boolean);
+}
+async function foodSearch(env, q) {
+  q = q.trim().slice(0, 80); if (q.length < 2) return { results: [] };
+  return cached('s3:' + q.toLowerCase(), 86400, async () => {
+    const [gen, brand, off] = await Promise.allSettled([
+      usdaSearch(env, q, 'Foundation,SR Legacy,Survey (FNDDS)'),
+      usdaSearch(env, q, 'Branded'),
+      offSearch(q),
+    ]);
+    const take = (x, n) => x.status === 'fulfilled' ? x.value.slice(0, n) : [];
+    const errors = [gen, brand, off].filter(x => x.status === 'rejected').map(x => String(x.reason && x.reason.message || x.reason));
+    // generic foods first, then store brands, then worldwide products; drop near-duplicates
+    const seen = new Set(), out = [];
+    for (const f of [...take(gen, 8), ...take(brand, 14), ...take(off, 12)]) { const k = (f.brand + '|' + f.name).toLowerCase(); if (!seen.has(k)) { seen.add(k); out.push(f); } }
+    return { results: out, errors };
+  });
+}
+async function foodBarcode(env, code) {
+  code = String(code).replace(/\D/g, ''); if (code.length < 6) return { error: 'bad code' };
+  return cached('b2:' + code, 604800, async () => {
+    try {
+      const r = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}?fields=code,product_name,brands,nutriments,serving_size,serving_quantity,image_front_small_url`, { headers: { 'user-agent': UA } });
+      if (r.ok) { const j = await r.json(); const f = j.product && fromOFF({ ...j.product, code }); if (f) return { food: f }; }
+    } catch (e) {}
+    try {
+      const list = await usdaSearch(env, code, 'Branded');
+      const hit = list.find(f => f.upc && (f.upc.replace(/^0+/, '') === code.replace(/^0+/, '')));
+      if (hit) return { food: hit };
+    } catch (e) {}
+    return { error: 'not found' };
+  });
+}
+
+// ---------- AI meal estimate: break a description or photo into items ----------
+const EST_SCHEMA = { type: 'object', properties: { items: { type: 'array', items: { type: 'object', properties: { name: { type: 'string' }, portion: { type: 'string' }, grams: { type: 'number' }, kcal: { type: 'number' }, protein_g: { type: 'number' }, fiber_g: { type: 'number' }, carbs_g: { type: 'number' }, fat_g: { type: 'number' } }, required: ['name', 'portion', 'kcal', 'protein_g'] } }, tip: { type: 'string' } }, required: ['items'] };
+async function estimate(env, { text, image }) {
+  const prompt = `You are a nutrition estimator for a food journal used by someone on a GLP-1 medication (aiming for high protein and fiber). You know US grocery and restaurant foods and also Bangladeshi, Bengali and wider South Asian home cooking (bhaat, dal, bhorta, shak, ilish, rui, shutki, kacchi, tehari, khichuri, haleem, pitha, mishti) including the oil and ghee typically used.
+Split the meal into separate food items. For each give a realistic portion (use the quantities stated; otherwise a typical single serving), its weight in grams, calories, protein, fiber, carbs and fat for THAT portion.
+Reply ONLY with JSON like {"items":[{"name":"Plain rice","portion":"1 cup","grams":158,"kcal":205,"protein_g":4,"fiber_g":0.6,"carbs_g":45,"fat_g":0.4}],"tip":"one short friendly tip to add protein or fiber"}.
+Meal: ${String(text || '(see photo)').slice(0, 800)}`;
+  let raw;
+  if (image) {
+    try {
+      const bytes = Array.from(b64u.dec(String(image).replace(/^data:[^,]+,/, '')));
+      const run = () => env.AI.run(VISION_MODEL, { messages: [{ role: 'user', content: prompt }], image: bytes, max_tokens: 900 });
+      try { raw = await run(); } catch (e) { if (!/agree/i.test(String(e))) throw e; await env.AI.run(VISION_MODEL, { prompt: 'agree' }); raw = await run(); }
+      raw = raw && raw.response;
+    } catch (e) { raw = null; if (!text) return { error: 'Couldn’t read the photo (' + String(e && e.message || e).slice(0, 120) + '). Try describing the meal instead.' }; }
+  }
+  if (raw == null) {
+    const msgs = [{ role: 'system', content: 'You output only valid JSON.' }, { role: 'user', content: prompt }];
+    try { raw = (await env.AI.run(TEXT_MODEL, { messages: msgs, max_tokens: 900, response_format: { type: 'json_schema', json_schema: EST_SCHEMA } })).response; }
+    catch (e) { raw = (await env.AI.run(TEXT_MODEL, { messages: msgs, max_tokens: 900 })).response; }
+  }
+  const j = parseJSON(raw);
+  const items = (j.items || []).slice(0, 15).map(x => ({ name: String(x.name || 'Food').slice(0, 60), portion: String(x.portion || '').slice(0, 40), grams: num(x.grams), kcal: Math.max(0, Math.round(+x.kcal || 0)), p: Math.max(0, num(x.protein_g)), f: Math.max(0, num(x.fiber_g)), c: Math.max(0, num(x.carbs_g)), fat: Math.max(0, num(x.fat_g)) }));
+  if (!items.length) return { error: 'The AI couldn’t split that meal into foods. Try naming each item, e.g. “2 eggs, 1 ruti, dal”.' };
+  return { items, tip: String(j.tip || '').slice(0, 200) };
+}
+
+async function health(env) {
+  const out = { ai: false, usda: false, off: false, usdaKey: env.USDA_KEY ? 'own key' : 'DEMO_KEY (shared, low limit)' };
+  try { const r = await env.AI.run(TEXT_MODEL, { messages: [{ role: 'user', content: 'Reply with OK' }], max_tokens: 5 }); out.ai = !!asText(r); } catch (e) { out.aiError = String(e && e.message || e).slice(0, 200); }
+  try { out.usda = (await usdaSearch(env, 'apple', 'Foundation')).length > 0; } catch (e) { out.usdaError = String(e.message || e); }
+  try { out.off = (await offSearch('nutella')).length > 0; } catch (e) { out.offError = String(e.message || e); }
+  return out;
 }

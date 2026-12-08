@@ -19,7 +19,7 @@ Tap the button, sign in to Cloudflare (a free account works) and to GitHub, then
 
 You get an address like `https://steady.yourname.workers.dev`.
 
-*Optional:* in the Cloudflare dashboard, go to **Workers & Pages → steady → Settings → Variables and Secrets** and add a secret named `ACCESS_CODE`, so only you can use your server.
+*Optional:* in the Cloudflare dashboard, go to **Workers & Pages → steady-app → Settings → Variables and Secrets** and add a secret named `ACCESS_CODE`, so only you can use your server.
 
 <details><summary>Prefer the command line?</summary>
 
@@ -29,6 +29,15 @@ npx wrangler login
 npm run deploy
 ```
 </details>
+
+### Make store-food search fast and reliable (free, 2 minutes)
+
+Food search uses the USDA FoodData Central database, which covers generic foods plus hundreds of thousands of US store and brand products (Walmart, Costco/Kirkland, Trader Joe's, Target and more), and Open Food Facts for barcodes worldwide, including Bangladeshi brands like Pran and Radhuni. Both are free.
+
+1. Get a free USDA key at **fdc.nal.usda.gov/api-key-signup** (it's emailed to you right away).
+2. In Cloudflare, go to **Workers & Pages → steady-app → Settings → Variables and Secrets → Add**. Choose **Secret**, name it `USDA_KEY`, paste the key, and save.
+
+Without a key, search still works using a shared demo key, but that hits its limit quickly. You can check everything from **Me → Backup → Check server** in the app.
 
 ## 2. Put it on your iPhone (iOS 16.4 or newer)
 

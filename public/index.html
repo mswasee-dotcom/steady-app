@@ -165,7 +165,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
  <style>.tg{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.tg input[type=checkbox]{width:24px;height:24px;accent-color:var(--acc)}.tg input[type=time]{min-height:40px;border:1px solid var(--line);border-radius:10px;background:var(--card);padding:0 8px}
 .tchips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.tchips span{display:inline-flex;align-items:center;gap:2px;background:light-dark(#efece7,#2a2825);border-radius:18px;padding:2px 4px 2px 10px;font-weight:600;font-size:14px}.tchips button{min-height:30px;width:30px;padding:0;box-shadow:none;background:none}</style>
  <div class="card" style="margin-top:14px" id="notifycard"><h3 class="lbl">Reminders</h3><p class="small mute" id="nstat">Checking…</p><div id="nbtns"></div><div id="nset"></div></div>
- <details class="card small" style="margin-top:14px"><summary style="font-weight:700">Backup</summary><p class="mute">Copy everything as text to keep safe, or paste a backup to restore.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-a="copybk">Copy backup</button><button data-a="restore">Restore</button></div><textarea id="bk" rows="3" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px"></textarea></details>
+ <details class="card small" style="margin-top:14px"><summary style="font-weight:700">Backup</summary><p class="mute">Copy everything as text to keep safe, or paste a backup to restore.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><button data-a="health">Check server</button><button data-a="copybk">Copy backup</button><button data-a="restore">Restore</button></div><textarea id="bk" rows="3" style="width:100%;margin-top:8px;border:1px solid var(--line);border-radius:12px;background:var(--card);padding:8px"></textarea></details>
  </div>
 </section>
 </div>
@@ -434,41 +434,85 @@ function render(){const t=today(),x=tot(t),g=P.goals;
  if(tab==='ins'){insights();journey()}if(tab==='me'){meView();notifyView()}}
 
 // ---- sheets
-const ov=$('#ov');const close=()=>{ov.classList.add('hide');ov.innerHTML=''};
+const ov=$('#ov');const close=()=>{if(typeof stopScan==='function')stopScan();ov.classList.add('hide');ov.innerHTML=''};
 ov.addEventListener('click',e=>{if(e.target===ov)close()});
 const sheet=h=>{ov.classList.remove('hide');ov.innerHTML=`<div class="sheet" role="dialog">${h}</div>`};
-let pendingImg=null,meal='Breakfast',est=null;
-let picks=[];
-function mealSheet(m,img){meal=m||guessMeal();pendingImg=img||null;est=null;picks=[];
- sheet(`<h2>Log a meal</h2><div class="opts" id="mopt">${MEALS.map(n=>`<button type="button" data-a="mpick" data-m="${n}" aria-pressed="${n===meal}">${n}</button>`).join('')}</div>
- <div class="f"><label for="fq">Search foods</label><input id="fq" type="search" autocomplete="off" placeholder="Try bhaat, dal, ilish, biryani, ruti, bhorta…"></div>
- <div class="small mute" id="fhd">Popular Bangladeshi dishes</div><div class="fres" id="fres"></div>
- <div id="picks"></div>
- <details style="margin-top:12px"${img?' open':''}><summary style="font-weight:700">Something else? Describe it or use a photo</summary>
- <div class="f"><label for="mdesc">What did you eat?</label><textarea id="mdesc" rows="2" placeholder="e.g. 2 plates of kacchi with borhani, or 1 bowl haleem"></textarea></div>
- ${img?`<p class="small mute">Photo attached ✓</p>`:''}
- ${sample?`<button class="pri" data-a="estimate" style="width:100%">Estimate with AI</button><div id="estbox"></div>`:''}</details>
- <p class="small mute" style="margin-top:12px">Totals (you can adjust):</p>
- <div class="two"><div class="f"><label for="mp">Protein (g)</label><input id="mp" type="number" min="0" step="1" inputmode="decimal"></div><div class="f"><label for="mf">Fiber (g)</label><input id="mf" type="number" min="0" step="0.5" inputmode="decimal"></div></div>
- <div class="f"><label for="mc">Calories</label><input id="mc" type="number" min="0" step="10" inputmode="numeric"></div><div class="small mute" id="mcal"></div>
- <div class="foot"><button data-a="close">Cancel</button><button class="pri" data-a="savemeal">Save meal</button></div>`);
- showFoods('');$('#fq').oninput=e=>showFoods(e.target.value)}
-function showFoods(q){const r=findFood(q);$('#fhd').textContent=q.trim()?(r.length?'Matches':'No match — describe it below and use AI'):'Popular Bangladeshi dishes';
- $('#fres').innerHTML=r.map(f=>`<button type="button" data-a="addfood" data-i="${f.i}">${esc(f.n)}<small>${esc(f.por)} · ${f.p} g protein · ${f.f} g fiber · ${f.cal} cal</small></button>`).join('')}
-function sumMeal(){const P_=picks.reduce((s,x)=>s+x.f.p*x.q,0)+(est?est.p:0),F_=picks.reduce((s,x)=>s+x.f.f*x.q,0)+(est?est.f:0),C=picks.reduce((s,x)=>s+x.f.cal*x.q,0)+(est?est.cal:0);return{p:Math.round(P_),f:r1(F_),cal:Math.round(C)}}
-function drawPicks(){$('#picks').innerHTML=picks.length?`<h3 class="lbl" style="margin-top:12px">On your plate</h3>`+picks.map((x,k)=>`<div class="pk"><div class="n">${esc(x.f.n)}<small>${esc(x.q)} × ${esc(x.f.por)}</small></div><button type="button" data-a="pq" data-k="${k}" data-d="-0.5" aria-label="Less">−</button><b>${x.q}</b><button type="button" data-a="pq" data-k="${k}" data-d="0.5" aria-label="More">+</button></div>`).join(''):'';
- const t=sumMeal();$('#mp').value=t.p||'';$('#mf').value=t.f||'';$('#mc').value=t.cal||'';$('#mcal').textContent=P.goals.cal?'Today so far: '+Math.round(tot(today()).cal)+' of '+P.goals.cal+' calories':''}
+let pendingImg=null,meal='Breakfast',plate=[],mmode='search',srchCtl=null,scanStop=null;
 const guessMeal=()=>{const h=new Date().getHours();return h<11?'Breakfast':h<15?'Lunch':h<21?'Dinner':'Snacks'};
-async function estimate(){const desc=$('#mdesc').value.trim(),box=$('#estbox');if(!desc&&!pendingImg){toast('Describe the meal or add a photo');return}
- box.innerHTML='<div class="est mute">Estimating…</div>';
- try{const r=await sample.json(`You estimate nutrition for a food journal used by someone on a GLP-1 medication who aims for high protein and fiber. You know Bangladeshi, Bengali and wider South Asian home cooking and street food well (e.g. bhaat, dal, bhorta, shak, ilish, rui, shutki, kacchi, tehari, khichuri, haleem, pitha, mishti) and their typical home portions, including oil and ghee used. ${pendingImg?'A photo of the meal is attached. ':''}Meal description: "${desc||'(see photo)'}". Estimate typical portions if unclear. Reply with only JSON: {"name": short meal name (max 6 words), "protein_g": number, "fiber_g": number, "calories": number, "tip": one short friendly sentence on boosting protein or fiber next time}`,{modelTier:'quick',images:pendingImg&&imgOK?[pendingImg]:undefined});
-  est={name:String(r.name||desc||'Meal').slice(0,60),p:Math.max(0,Math.round(+r.protein_g||0)),f:Math.max(0,r1(+r.fiber_g||0)),cal:Math.max(0,Math.round(+r.calories||0)),tip:String(r.tip||'').slice(0,200)};
-  drawPicks();
-  box.innerHTML=`<div class="est"><b>${esc(est.name)}</b><div>${est.p} g protein · ${est.f} g fiber · ~${est.cal} cal</div><div class="small mute">${esc(est.tip)}</div><div class="small mute">Estimate — added to the totals below.</div></div>`}
- catch(e){box.innerHTML=`<div class="est mute">${e.code==='not_granted'?'AI estimates are off. Enter the numbers yourself below.':e.code==='rate_limited'?'Too many requests — try again in a minute.':'Couldn’t estimate this one. Enter the numbers below.'}</div>`}}
-function saveMeal(){const mcv=+$('#mc').value||sumMeal().cal,desc=$('#mdesc').value.trim(),p=+$('#mp').value||0,f=+$('#mf').value||0;if(!picks.length&&!desc&&!est&&!p&&!f&&!+$('#mc').value){toast('Pick a food, describe it, or enter numbers');return}
- const nm=[...picks.map(x=>(x.q!==1?x.q+'× ':'')+x.f.n.replace(/ \(.*\)$/,'')),...(est?[est.name]:desc&&!picks.length?[desc]:[])].join(', ')||meal;
- const t=today();day(t).meals.push({id:uid(),meal,name:nm.slice(0,120),desc,p,f,cal:mcv,items:picks.map(x=>({n:x.f.n,q:x.q})),at:hm(new Date())});saveD(t);close();render();toast(`Logged ${meal.toLowerCase()} · ${Math.round(p)} g protein · ${mcv} cal`)}
+// every food, whatever its source, becomes {id,src,name,brand, per100? | perServing+por, serving?}
+const localFood=f=>({id:'bd:'+f.n,src:'Bangladeshi & South Asian',name:f.n,brand:'',perServing:{kcal:f.cal,p:f.p,f:f.f,c:null,fat:null},por:f.por});
+function units(f){const u=[];if(f.perServing)u.push({k:'por',l:f.por||'1 portion'});if(f.per100){if(f.serving&&f.serving.g)u.push({k:'srv',l:f.serving.label,g:f.serving.g});u.push({k:'100',l:'100 g',g:100},{k:'g',l:'grams',g:1},{k:'oz',l:'oz',g:28.35})}return u}
+function nutr(it){const f=it.food,u=units(f)[it.u]||units(f)[0],q=+it.q||0;let b;
+ if(u.k==='por')b=f.perServing;else{const m=u.g*q/100;b=f.per100;return{kcal:Math.round(b.kcal*m),p:r1(b.p*m),f:r1(b.f*m),c:r1((b.c||0)*m),fat:r1((b.fat||0)*m)}}
+ return{kcal:Math.round(b.kcal*q),p:r1(b.p*q),f:r1(b.f*q),c:r1((b.c||0)*q),fat:r1((b.fat||0)*q)}}
+const plateTot=()=>plate.map(nutr).reduce((a,n)=>({kcal:a.kcal+n.kcal,p:a.p+n.p,f:a.f+n.f,c:a.c+n.c,fat:a.fat+n.fat}),{kcal:0,p:0,f:0,c:0,fat:0});
+function addFood(f,silent){const ex=plate.find(x=>x.food.id===f.id);if(ex)ex.q=+ex.q+(units(f)[ex.u].k==='g'?100:1);else{const us=units(f);plate.push({food:f,u:0,q:us[0].k==='g'?100:1})}drawPlate();if(!silent)toast('Added '+f.name)}
+function mealSheet(m,img){meal=m||guessMeal();pendingImg=img||null;plate=[];mmode=img?'photo':'search';
+ sheet(`<h2>Log a meal</h2><div class="opts" id="mopt">${MEALS.map(n=>`<button type="button" data-a="mpick" data-m="${n}" aria-pressed="${n===meal}">${n}</button>`).join('')}</div>
+ <div class="seg" id="mseg" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-top:12px">${[['search','🔎 Search'],['scan','▥ Scan'],['describe','✍️ Describe'],['photo','📷 Photo']].map(([k,l])=>`<button type="button" data-mm="${k}" aria-pressed="${k===mmode}">${l}</button>`).join('')}</div>
+ <div id="mpane"></div>
+ <div id="plate"></div>
+ <div class="foot"><button data-a="close">Cancel</button><button class="pri" data-a="savemeal">Save meal</button></div>`);
+ $('#mseg').onclick=e=>{const b=e.target.closest('[data-mm]');if(!b)return;mmode=b.dataset.mm;$('#mseg').querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));pane()};
+ pane();drawPlate()}
+function pane(){stopScan();const P_=$('#mpane');
+ if(mmode==='search'){P_.innerHTML=`<div class="f"><input id="fq" type="search" autocomplete="off" placeholder="Search any food or brand — e.g. Chobani, Kirkland, dal, biryani"></div><div class="fres" id="fres"></div>`;showFoods('');$('#fq').oninput=e=>showFoods(e.target.value);setTimeout(()=>$('#fq')&&$('#fq').focus(),100)}
+ else if(mmode==='scan'){P_.innerHTML=`<div style="position:relative;border-radius:18px;overflow:hidden;background:#000;margin-top:12px;aspect-ratio:4/3"><video id="scv" playsinline muted autoplay style="width:100%;height:100%;object-fit:cover"></video><div style="position:absolute;left:12%;right:12%;top:42%;height:16%;border:3px solid #fff;border-radius:12px;box-shadow:0 0 0 999px #0006"></div></div>
+  <p class="small mute" id="scmsg">Starting camera… point it at the barcode.</p><div style="display:flex;gap:8px;flex-wrap:wrap"><label class="small" style="display:inline-flex"><input type="file" accept="image/*" capture="environment" id="bcimg" class="hide"><span class="pill" style="display:inline-flex;align-items:center;min-height:44px;padding:0 14px;border-radius:14px;background:var(--card);box-shadow:var(--sh);font-weight:700">Photo of barcode</span></label><input id="bcnum" inputmode="numeric" placeholder="or type the number" style="flex:1;min-width:150px;min-height:44px;border:1px solid var(--line);border-radius:14px;padding:0 12px;background:var(--card)"><button type="button" data-a="bclook">Look up</button></div>`;
+  $('#bcimg').onchange=e=>{const f=e.target.files[0];if(f)decodeImg(f)};startScan()}
+ else if(mmode==='describe'){P_.innerHTML=`<div class="f"><label for="mdesc">Describe everything you ate</label><textarea id="mdesc" rows="3" placeholder="e.g. 1 plate kacchi biryani with borhani · 2 eggs, 1 ruti and dal · a Chipotle chicken bowl"></textarea></div><button class="pri" type="button" data-a="aiest" style="width:100%">Break it down with AI</button><div id="estbox"></div>`}
+ else{P_.innerHTML=`<p class="small mute" style="margin-top:12px">Snap your plate and the AI will list each food with calories and protein. You can fix anything after.</p>${pendingImg?'<p class="small"><b>Photo ready ✓</b></p>':''}<div style="display:flex;gap:8px;flex-wrap:wrap"><label style="flex:1"><input type="file" accept="image/*" capture="environment" id="mimg" class="hide"><span style="display:flex;justify-content:center;align-items:center;min-height:48px;border-radius:14px;background:var(--card);box-shadow:var(--sh);font-weight:700">${pendingImg?'Retake photo':'Take or choose photo'}</span></label>${pendingImg?'<button class="pri" type="button" data-a="aiest" style="flex:1">Analyze photo</button>':''}</div><div class="f"><input id="mdesc" placeholder="Optional: add details (e.g. cooked in ghee, 1.5 cups rice)"></div><div id="estbox"></div>`;
+  $('#mimg').onchange=e=>{const f=e.target.files[0];if(f){pendingImg=f;pane();aiEstimate()}};if(pendingImg&&!pane.ran){pane.ran=1;aiEstimate()}}}
+function foodRow(f){const s=f.perServing?{kcal:f.perServing.kcal,p:f.perServing.p,l:f.por}:f.serving&&f.serving.g?{kcal:Math.round(f.per100.kcal*f.serving.g/100),p:r1(f.per100.p*f.serving.g/100),l:f.serving.label}:{kcal:Math.round(f.per100.kcal),p:f.per100.p,l:'100 g'};
+ const k=foodCache.push(f)-1;return`<button type="button" data-a="addf" data-k="${k}">${esc(f.name)}${f.brand?` <span class="mute" style="font-weight:500">· ${esc(f.brand)}</span>`:''}<small>${esc(s.l)} · ${s.kcal} cal · ${s.p} g protein <span style="opacity:.7">· ${esc(f.src==='USDA'?(f.brand?'US store brand':'USDA'):f.src)}</span></small></button>`}
+let foodCache=[];
+async function showFoods(q){foodCache=[];const box=$('#fres');if(!box)return;const t=q.trim().toLowerCase();
+ const rec=(P.recent||[]).filter(f=>!t||(f.name+' '+(f.brand||'')).toLowerCase().includes(t)).slice(0,t?5:8);
+ const loc=(t?findFood(q):findFood('')).slice(0,t?6:8).map(localFood).filter(f=>!rec.some(r=>r.id===f.id));
+ const head=(l)=>`<div class="small mute" style="margin:10px 2px 2px;font-weight:700">${l}</div>`;
+ let h=(rec.length?head(t?'Your foods':'Recent'):'')+rec.map(foodRow).join('')+(loc.length?head('Bangladeshi & South Asian'):'')+loc.map(foodRow).join('');
+ if(t.length<2){box.innerHTML=h||'<p class="small mute">Start typing to search millions of foods and store brands.</p>';return}
+ box.innerHTML=h+head('From stores &amp; brands')+'<p class="small mute" id="srchmsg">Searching…</p>';
+ clearTimeout(showFoods.t);if(srchCtl)srchCtl.abort();
+ showFoods.t=setTimeout(async()=>{const ctl=srchCtl=new AbortController();try{const r=await getJSON('/api/food/search?q='+encodeURIComponent(q.trim()),ctl.signal);if(ctl.signal.aborted||!$('#srchmsg'))return;
+  const rows=(r.results||[]).map(foodRow).join('');$('#srchmsg').outerHTML=rows||`<p class="small mute">${r.errors&&r.errors.length?'Store search is unavailable right now ('+esc(r.errors[0])+'). Try Describe instead.':'No store matches — try fewer words, or use Describe.'}</p>`}
+  catch(e){if(e.name!=='AbortError'&&$('#srchmsg'))$('#srchmsg').textContent='Couldn’t reach the food database. Check your connection.'}},400)}
+async function getJSON(path,signal){const h={};try{const c=localStorage.getItem('steady.code');if(c)h['x-steady-code']=c}catch(e){}const r=await fetch(path,{headers:h,signal});if(r.status===401){askCode();throw new Error('code')}return r.json()}
+function drawPlate(){const el=$('#plate');if(!el)return;if(!plate.length){el.innerHTML='';return}const T=plateTot(),cg=P.goals.cal,left=cg?cg-Math.round(tot(today()).cal)-T.kcal:null;
+ el.innerHTML=`<h3 class="lbl" style="margin-top:16px">On your plate</h3>`+plate.map((it,i)=>{const n=nutr(it),us=units(it.food),g=us[it.u].k==='g';return`<div class="pk" style="flex-wrap:wrap"><div class="n" style="flex:1 1 100%">${esc(it.food.name)}${it.food.brand?` <span class="mute small">· ${esc(it.food.brand)}</span>`:''}<small>${n.kcal} cal · ${n.p} g protein · ${n.f} g fiber${n.c?' · '+n.c+' g carbs':''}</small></div>
+  <button type="button" data-a="pq" data-k="${i}" data-d="${g?-25:-0.5}" aria-label="Less">−</button><input type="number" data-pqi="${i}" value="${esc(it.q)}" step="any" min="0" style="width:64px;min-height:36px;border:1px solid var(--line);border-radius:10px;text-align:center;background:var(--card)" aria-label="Amount"><button type="button" data-a="pq" data-k="${i}" data-d="${g?25:0.5}" aria-label="More">+</button>
+  <select data-pu="${i}" style="flex:1;min-width:110px;min-height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card)">${us.map((u,j)=>`<option value="${j}"${j===it.u?' selected':''}>${esc(u.l)}</option>`).join('')}</select><button type="button" class="ghost" data-a="rmp" data-k="${i}" aria-label="Remove">×</button></div>`}).join('')+
+ `<div class="est" style="margin-top:10px"><b>${T.kcal} cal · ${r1(T.p)} g protein · ${r1(T.f)} g fiber</b><div class="small mute">${r1(T.c)} g carbs · ${r1(T.fat)} g fat${left!=null?` · ${left>=0?left+' cal left today after this':-left+' cal over today'}`:''}</div></div>`}
+document.addEventListener('change',e=>{const t=e.target;if(t.dataset.pu!=null){const it=plate[+t.dataset.pu];it.u=+t.value;const k=units(it.food)[it.u].k;it.q=k==='g'?(units(it.food).find(u=>u.k==='srv')?.g||100):1;drawPlate()}else if(t.dataset.pqi!=null){plate[+t.dataset.pqi].q=Math.max(0,+t.value||0);drawPlate()}});
+async function aiEstimate(){const box=$('#estbox'),desc=($('#mdesc')&&$('#mdesc').value.trim())||'';if(!desc&&!pendingImg){toast('Describe the meal first');return}
+ box.innerHTML='<div class="est mute">Breaking it down… this takes a few seconds.</div>';
+ try{const image=pendingImg&&mmode==='photo'?await shrink(pendingImg):null;const h={'content-type':'application/json'};try{const c=localStorage.getItem('steady.code');if(c)h['x-steady-code']=c}catch(e){}
+  const res=await fetch('/api/estimate',{method:'POST',headers:h,body:JSON.stringify({text:desc,image})});if(res.status===401){askCode();throw new Error('Access code needed')}
+  const r=await res.json();if(r.error)throw new Error(r.error);
+  r.items.forEach(x=>addFood({id:'ai:'+uid(),src:'AI estimate',name:x.name,brand:'',por:x.portion||'1 portion',perServing:{kcal:x.kcal,p:x.p,f:x.f,c:x.c,fat:x.fat}},true));
+  box.innerHTML=`<div class="est"><b>Added ${r.items.length} item${r.items.length>1?'s':''} below.</b><div class="small mute">AI estimate — adjust amounts if they look off.${r.tip?' '+esc(r.tip):''}</div></div>`}
+ catch(e){box.innerHTML=`<div class="est" style="color:#c0503c">${esc(e.message||'Couldn’t estimate')}.</div>`}}
+// barcode scanning: native BarcodeDetector when available, otherwise ZXing (loaded only when needed)
+const ZX='https://cdn.jsdelivr.net/npm/@zxing/browser@0.1.5/umd/zxing-browser.min.js';
+const loadZX=()=>window.ZXingBrowser?Promise.resolve():new Promise((ok,no)=>{const s=document.createElement('script');s.src=ZX;s.onload=ok;s.onerror=()=>no(new Error('scanner failed to load'));document.head.append(s)});
+function stopScan(){if(scanStop){try{scanStop()}catch(e){}scanStop=null}}
+async function startScan(){const v=$('#scv'),msg=t=>{const m=$('#scmsg');if(m)m.textContent=t};
+ try{if('BarcodeDetector' in window){const det=new BarcodeDetector({formats:['ean_13','ean_8','upc_a','upc_e']});const st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}});v.srcObject=st;await v.play();let on=true;scanStop=()=>{on=false;st.getTracks().forEach(t=>t.stop())};msg('Point the camera at the barcode.');
+   const loop=async()=>{if(!on)return;try{const r=await det.detect(v);if(r[0]){stopScan();return lookup(r[0].rawValue)}}catch(e){}setTimeout(loop,250)};loop()}
+  else{await loadZX();const rd=new ZXingBrowser.BrowserMultiFormatReader();const c=await rd.decodeFromConstraints({video:{facingMode:'environment'}},v,(res)=>{if(res){stopScan();lookup(res.getText())}});scanStop=()=>c.stop();msg('Point the camera at the barcode.')}}
+ catch(e){msg('Camera unavailable ('+(e.message||e)+'). Use “Photo of barcode” or type the number.')}}
+async function decodeImg(file){const msg=t=>{const m=$('#scmsg');if(m)m.textContent=t};msg('Reading barcode…');
+ try{const url=URL.createObjectURL(file);let code=null;if('BarcodeDetector' in window){const r=await new BarcodeDetector().detect(await createImageBitmap(file));code=r[0]&&r[0].rawValue}
+  if(!code){await loadZX();code=(await new ZXingBrowser.BrowserMultiFormatReader().decodeFromImageUrl(url)).getText()}URL.revokeObjectURL(url);lookup(code)}
+ catch(e){msg('Couldn’t read a barcode in that photo — try closer, in good light, or type the number.')}}
+async function lookup(code){const msg=t=>{const m=$('#scmsg');if(m)m.textContent=t};code=String(code||'').replace(/\D/g,'');if(code.length<6){msg('Enter the full barcode number.');return}
+ msg('Looking up '+code+'…');try{const r=await getJSON('/api/food/barcode/'+code);if(r.food){addFood(r.food);msg('Found: '+r.food.name+(r.food.brand?' · '+r.food.brand:'')+'. Scan another or save.');if($('#bcnum'))$('#bcnum').value=''}
+  else msg('Product '+code+' isn’t in the databases yet — search by name or use Describe.')}catch(e){msg('Lookup failed — check your connection.')}}
+function saveMeal(){if(!plate.length){toast('Add at least one food');return}const T=plateTot(),t=today();
+ const items=plate.map(it=>{const n=nutr(it),u=units(it.food)[it.u];return{n:it.food.name,brand:it.food.brand||'',q:+it.q,unit:u.l,...n}});
+ day(t).meals.push({id:uid(),meal,name:items.map(i=>(i.q!==1&&!/^g/.test(i.unit)?i.q+'× ':'')+i.n).join(', ').slice(0,140),p:r1(T.p),f:r1(T.f),cal:T.kcal,c:r1(T.c),fat:r1(T.fat),items,at:hm(new Date())});
+ const rec=(P.recent||[]).filter(f=>!plate.some(it=>it.food.id===f.id));P.recent=[...plate.map(it=>it.food).filter(f=>f.src!=='AI estimate'),...rec].slice(0,40);
+ saveD(t);saveP();stopScan();close();render();toast(`Logged ${meal.toLowerCase()} · ${T.kcal} cal · ${Math.round(T.p)} g protein`)}
 function fxSheet(){let sel=null,lv=1;
  sheet(`<h2>Log a side effect</h2><div class="opts" id="fxo">${FX.map(s=>`<button type="button" data-s="${s}" aria-pressed="false">${s}</button>`).join('')}</div>
  <div class="f"><label>How strong?</label><div class="opts" id="lvo">${['Mild','Moderate','Severe'].map((l,i)=>`<button type="button" data-l="${i+1}" aria-pressed="${i===0}">${l}</button>`).join('')}</div></div>
@@ -725,7 +769,11 @@ document.addEventListener('click',async e=>{const nb=e.target.closest('[data-tab
  else if(a==='quick')quick();
  else if(a==='tab'){close();setTab(el.dataset.t)}
  else if(a==='mpick'){meal=el.dataset.m;document.querySelectorAll('#mopt button').forEach(x=>x.setAttribute('aria-pressed',x===el))}
- else if(a==='estimate')estimate();
+ else if(a==='aiest')aiEstimate();
+ else if(a==='health'){toast('Checking…');getJSON('/api/health').then(r=>sheet(`<h2>Server check</h2>${[['AI (meal estimates, coach)',r.ai,r.aiError],['US foods & store brands (USDA)',r.usda,r.usdaError],['Worldwide barcodes (Open Food Facts)',r.off,r.offError]].map(([n,ok,er])=>`<div class="hrow"><span>${n}</span><b style="color:${ok?'#3f9a54':'#c0503c'}">${ok?'Working':'Not working'}</b></div>${er?`<p class="small mute">${esc(er)}</p>`:''}`).join('')}<p class="small mute">USDA key: ${esc(r.usdaKey)}</p><div class="foot"><button class="pri" data-a="close">Done</button></div>`)).catch(()=>toast('Server unreachable'))}
+ else if(a==='addf'){const f=foodCache[+el.dataset.k];if(f)addFood(f)}
+ else if(a==='bclook')lookup($('#bcnum').value);
+ else if(a==='rmp'&&el.closest('#plate')){plate.splice(+el.dataset.k,1);drawPlate()}
  else if(a==='savemeal')saveMeal();
  else if(a==='snap'){meal=el.dataset.m;$('#photo').value='';$('#photo').click()}
  else if(a==='rmfx'){const d=day(t);d.fx=d.fx.filter(f=>f.id!==el.dataset.id);saveD(t);render()}
@@ -733,8 +781,7 @@ document.addEventListener('click',async e=>{const nb=e.target.closest('[data-tab
  else if(a==='task'){const k=el.dataset.k;if(k==='water'){const d=day(t);d.water+=8;saveD(t);done('water');render();toast('+8 oz logged')}else if(k==='fx')fxSheet();else if(k==='coach'){setTab('coach');ask('Share 3 high-protein, high-fiber meal ideas for today.')}else if(k==='weight')weightSheet();else if(k==='goals')setTab('me');else if(k==='notify'){setTab('me');setTimeout(()=>$('#notifycard').scrollIntoView({behavior:'smooth'}),50)}}
  else if(a==='hidesetup'){P.hideSetup=true;saveP();render()}
  else if(a==='ask')ask(el.dataset.q);
- else if(a==='addfood'){const f=FOODS[+el.dataset.i],x=picks.find(z=>z.f===f);if(x)x.q+=1;else picks.push({f,q:1});drawPicks();toast('Added '+f.n.replace(/ \(.*\)$/,''))}
- else if(a==='pq'){const x=picks[+el.dataset.k];x.q=Math.max(0,x.q+(+el.dataset.d));if(!x.q)picks.splice(+el.dataset.k,1);drawPicks()}
+ else if(a==='pq'){const it=plate[+el.dataset.k];it.q=Math.max(0,r1(+it.q+(+el.dataset.d)));if(!it.q)plate.splice(+el.dataset.k,1);drawPlate()}
  else if(a==='rmwt'){day(t).weight=null;saveD(t);close();render()}
  else if(a==='copybk'){const s=JSON.stringify({P,D});$('#bk').value=s;navigator.clipboard?.writeText(s).then(()=>toast('Backup copied'),()=>toast('Select the text and copy it'))}
  else if(a==='restore'){try{const j=JSON.parse($('#bk').value);if(!j.P||!j.D)throw 0;P=j.P;D=j.D;saveP();Object.keys(D).forEach(k=>put(base+'/d-'+k,D[k]));local();render();toast('Restored')}catch(e){toast('That isn’t a Steady backup')}}
