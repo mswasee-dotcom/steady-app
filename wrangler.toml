@@ -1,0 +1,23 @@
+name = "steady-app"
+main = "src/worker.js"
+compatibility_date = "2025-11-01"
+
+# The app (HTML, icons, service worker)
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+# Free AI for meal estimates and the coach
+[ai]
+binding = "AI"
+
+# Stores ONLY reminder schedules + push subscriptions (no health data).
+# No id needed: Cloudflare creates this storage automatically on first deploy.
+[[kv_namespaces]]
+binding = "KV"
+
+# Checks every minute whether a reminder is due
+[triggers]
+crons = ["* * * * *"]
+
+# Optional: protect your server with a code (set with: npx wrangler secret put ACCESS_CODE)

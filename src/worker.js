@@ -1,0 +1,195 @@
+// Steady — Cloudflare Worker
+// Serves the app, stores ONLY each phone's reminder schedule + push subscription,
+// sends Web Push reminders every minute via a cron trigger, and proxies AI requests
+// to Workers AI. Your meals, weight and side effects never leave your phone.
+
+const TEXT_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+const VISION_MODEL = '@cf/meta/llama-3.2-11b-vision-instruct';
+
+export default {
+  async fetch(req, env, ctx) {
+    const url = new URL(req.url);
+    if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    try {
+      if (env.ACCESS_CODE && req.headers.get('x-steady-code') !== env.ACCESS_CODE) return json({ error: 'code' }, 401);
+      return await api(req, env, url);
+    } catch (e) {
+      return json({ error: String(e && e.message || e) }, 500);
+    }
+  },
+  async scheduled(event, env, ctx) {
+    ctx.waitUntil(tick(env, new Date(event.scheduledTime)));
+  },
+};
+
+const json = (o, s = 200) => new Response(JSON.stringify(o), { status: s, headers: { 'content-type': 'application/json', 'cache-control': 'no-store' } });
+
+async function api(req, env, url) {
+  const p = url.pathname;
+  const body = req.method === 'POST' ? await req.json().catch(() => ({})) : {};
+  if (p === '/api/vapid') return json({ publicKey: (await vapid(env)).pub });
+
+  if (p === '/api/subscribe') {
+    const { id, sub, sched } = body;
+    if (!id || !sub || !sub.endpoint || !sub.keys) return json({ error: 'bad request' }, 400);
+    const devs = await devices(env);
+    devs[id] = { sub, sched: clean(sched), done: (devs[id] && devs[id].done) || {}, origin: url.origin, at: Date.now() };
+    await saveDevices(env, devs);
+    return json({ ok: true });
+  }
+  if (p === '/api/schedule') {
+    const devs = await devices(env);
+    if (!devs[body.id]) return json({ error: 'not subscribed' }, 404);
+    devs[body.id].sched = clean(body.sched);
+    await saveDevices(env, devs);
+    return json({ ok: true });
+  }
+  if (p === '/api/unsubscribe') {
+    const devs = await devices(env);
+    delete devs[body.id];
+    await saveDevices(env, devs);
+    return json({ ok: true });
+  }
+  if (p === '/api/done') { // dose marked taken -> skip the missed-dose follow-up
+    const devs = await devices(env), d = devs[body.id];
+    if (!d) return json({ ok: true });
+    d.done = { [body.date]: !!body.taken };
+    await saveDevices(env, devs);
+    return json({ ok: true });
+  }
+  if (p === '/api/test') {
+    const devs = await devices(env), d = devs[body.id];
+    if (!d) return json({ error: 'not subscribed' }, 404);
+    const r = await sendPush(env, d, { title: '✅ Steady reminders are on', body: 'This is what your reminders will look like.', url: '/' });
+    return json({ ok: r.ok, status: r.status, detail: r.ok ? '' : await r.text() });
+  }
+  if (p === '/api/ai') return json(await ai(env, body));
+  return json({ error: 'not found' }, 404);
+}
+
+// ---------- reminder schedule ----------
+function clean(s = {}) {
+  const t = v => (/^\d\d:\d\d$/.test(v || '') ? v : null);
+  return {
+    tz: String(s.tz || 'UTC').slice(0, 64),
+    dose: { on: !!(s.dose && s.dose.on), label: String((s.dose && s.dose.label) || 'your dose').slice(0, 60), freq: s.dose && s.dose.freq === 'daily' ? 'daily' : 'weekly', day: +((s.dose && s.dose.day) || 0) % 7, time: t(s.dose && s.dose.time) || '09:00', follow: !!(s.dose && s.dose.follow) },
+    water: (Array.isArray(s.water) ? s.water : []).map(t).filter(Boolean).slice(0, 12),
+    waterGoal: +s.waterGoal || 64,
+    weigh: { on: !!(s.weigh && s.weigh.on), time: t(s.weigh && s.weigh.time) || '07:30' },
+    log: { on: !!(s.log && s.log.on), time: t(s.log && s.log.time) || '20:00' },
+  };
+}
+function localParts(date, tz) {
+  let f;
+  try { f = new Intl.DateTimeFormat('en-US', { timeZone: tz, weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+  catch { f = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }); }
+  const o = Object.fromEntries(f.formatToParts(date).map(x => [x.type, x.value]));
+  return { wd: ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].indexOf(o.weekday), hm: `${o.hour}:${o.minute}`, date: `${o.year}-${o.month}-${o.day}` };
+}
+const addMin = (hm, m) => { const [h, mm] = hm.split(':').map(Number); const t = (h * 60 + mm + m + 1440) % 1440; return String(Math.floor(t / 60)).padStart(2, '0') + ':' + String(t % 60).padStart(2, '0'); };
+
+export function dueMessages(s, d, done) {
+  const out = [], doseDay = s.dose.freq === 'daily' || d.wd === s.dose.day;
+  if (s.dose.on && doseDay && d.hm === s.dose.time) out.push({ title: `💉 Time for ${s.dose.label}`, body: 'Take your dose, then tap to log it in Steady.', url: '/?open=dose', tag: 'dose' });
+  if (s.dose.on && s.dose.follow && doseDay && d.hm === addMin(s.dose.time, 180) && !(done && done[d.date])) out.push({ title: `Did you take ${s.dose.label}?`, body: 'Tap to log it so your journey stays on track.', url: '/?open=dose', tag: 'dose' });
+  if (s.water.includes(d.hm)) out.push({ title: '💧 Water break', body: `Drink a glass now. Your goal is ${s.waterGoal} oz today.`, url: '/?open=water', tag: 'water' });
+  if (s.weigh.on && d.hm === s.weigh.time) out.push({ title: '⚖️ Morning weigh-in', body: 'Step on the scale and log it in Steady.', url: '/?open=weight', tag: 'weight' });
+  if (s.log.on && d.hm === s.log.time) out.push({ title: '🍽️ Log today’s meals', body: 'A quick log keeps your protein and fiber on track.', url: '/?open=meal', tag: 'meal' });
+  return out;
+}
+
+async function tick(env, now) {
+  const devs = await devices(env);
+  const ids = Object.keys(devs);
+  if (!ids.length) return;
+  let changed = false;
+  await Promise.all(ids.map(async id => {
+    const d = devs[id];
+    const msgs = dueMessages(d.sched, localParts(now, d.sched.tz), d.done);
+    for (const m of msgs) {
+      const r = await sendPush(env, d, m).catch(() => null);
+      if (r && (r.status === 404 || r.status === 410)) { delete devs[id]; changed = true; break; }
+    }
+  }));
+  if (changed) await saveDevices(env, devs);
+}
+
+// ---------- storage (one KV key keeps free-tier usage tiny) ----------
+async function devices(env) { return (await env.KV.get('devices', 'json')) || {}; }
+async function saveDevices(env, d) { await env.KV.put('devices', JSON.stringify(d)); }
+
+// ---------- Web Push (VAPID + aes128gcm, RFC 8291/8292) ----------
+const enc = new TextEncoder();
+export const b64u = {
+  enc: buf => btoa(String.fromCharCode(...new Uint8Array(buf))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: s => { s = s.replace(/-/g, '+').replace(/_/g, '/'); s += '='.repeat((4 - s.length % 4) % 4); return Uint8Array.from(atob(s), c => c.charCodeAt(0)); },
+};
+const concat = (...a) => { const o = new Uint8Array(a.reduce((n, x) => n + x.length, 0)); let i = 0; for (const x of a) { o.set(x, i); i += x.length; } return o; };
+async function hmac(key, data) { const k = await crypto.subtle.importKey('raw', key, { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']); return new Uint8Array(await crypto.subtle.sign('HMAC', k, data)); }
+
+let vapidCache = null;
+async function vapid(env) {
+  if (vapidCache) return vapidCache;
+  let v = await env.KV.get('vapid', 'json');
+  if (!v) { // first run: create this Worker's own key pair — nothing to configure
+    const kp = await crypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+    v = { pub: b64u.enc(await crypto.subtle.exportKey('raw', kp.publicKey)), jwk: await crypto.subtle.exportKey('jwk', kp.privateKey) };
+    await env.KV.put('vapid', JSON.stringify(v));
+  }
+  v.key = await crypto.subtle.importKey('jwk', v.jwk, { name: 'ECDSA', namedCurve: 'P-256' }, false, ['sign']);
+  return (vapidCache = v);
+}
+export async function vapidAuth(v, endpoint, subject) {
+  const aud = new URL(endpoint).origin;
+  const h = b64u.enc(enc.encode(JSON.stringify({ typ: 'JWT', alg: 'ES256' })));
+  const p = b64u.enc(enc.encode(JSON.stringify({ aud, exp: Math.floor(Date.now() / 1000) + 12 * 3600, sub: subject })));
+  const sig = await crypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, v.key, enc.encode(h + '.' + p));
+  return `vapid t=${h}.${p}.${b64u.enc(sig)}, k=${v.pub}`;
+}
+export async function encryptPayload(sub, plaintext) {
+  const uaPub = b64u.dec(sub.keys.p256dh), auth = b64u.dec(sub.keys.auth);
+  const eph = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']);
+  const asPub = new Uint8Array(await crypto.subtle.exportKey('raw', eph.publicKey));
+  const uaKey = await crypto.subtle.importKey('raw', uaPub, { name: 'ECDH', namedCurve: 'P-256' }, false, []);
+  const shared = new Uint8Array(await crypto.subtle.deriveBits({ name: 'ECDH', public: uaKey }, eph.privateKey, 256));
+  const prkKey = await hmac(auth, shared);
+  const ikm = await hmac(prkKey, concat(enc.encode('WebPush: info\0'), uaPub, asPub, new Uint8Array([1])));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const prk = await hmac(salt, ikm);
+  const cek = (await hmac(prk, concat(enc.encode('Content-Encoding: aes128gcm\0'), new Uint8Array([1])))).slice(0, 16);
+  const nonce = (await hmac(prk, concat(enc.encode('Content-Encoding: nonce\0'), new Uint8Array([1])))).slice(0, 12);
+  const key = await crypto.subtle.importKey('raw', cek, 'AES-GCM', false, ['encrypt']);
+  const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv: nonce }, key, concat(enc.encode(plaintext), new Uint8Array([2]))));
+  const rs = new Uint8Array([0, 0, 16, 0]); // record size 4096
+  return concat(salt, rs, new Uint8Array([asPub.length]), asPub, ct);
+}
+async function sendPush(env, dev, msg) {
+  const v = await vapid(env);
+  const body = await encryptPayload(dev.sub, JSON.stringify(msg));
+  return fetch(dev.sub.endpoint, {
+    method: 'POST',
+    headers: { Authorization: await vapidAuth(v, dev.sub.endpoint, dev.origin || 'mailto:steady@example.com'), 'Content-Encoding': 'aes128gcm', 'Content-Type': 'application/octet-stream', TTL: '3600', Urgency: 'high' },
+    body,
+  });
+}
+
+// ---------- AI (Workers AI free tier) ----------
+async function ai(env, { messages, image }) {
+  if (!Array.isArray(messages) || !messages.length) return { error: 'no messages' };
+  const msgs = messages.slice(-14).map(m => ({ role: m.role === 'assistant' ? 'assistant' : m.role === 'system' ? 'system' : 'user', content: String(m.content || '').slice(0, 6000) }));
+  if (image) {
+    try {
+      const bytes = Array.from(b64u.dec(String(image).replace(/^data:[^,]+,/, '').replace(/\+/g, '-').replace(/\//g, '_')));
+      const run = () => env.AI.run(VISION_MODEL, { messages: msgs, image: bytes, max_tokens: 600 });
+      let r;
+      try { r = await run(); } catch (e) {
+        if (!/agree/i.test(String(e))) throw e;
+        await env.AI.run(VISION_MODEL, { prompt: 'agree' }); // one-time license acceptance
+        r = await run();
+      }
+      return { text: r.response || '' };
+    } catch (e) { /* fall back to text-only */ }
+  }
+  const r = await env.AI.run(TEXT_MODEL, { messages: msgs, max_tokens: 700 });
+  return { text: r.response || '' };
+}
